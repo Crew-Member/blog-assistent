@@ -203,6 +203,52 @@ describe.skipIf(!hasDb)("API + Pipeline (mit Postgres)", () => {
     expect(failed.error).toContain("Urteil als PDF) hochladen");
   });
 
+  it("gibt dem Entwurf echte Fragen aus der Search Console mit und vermerkt sie in den Recherchenotizen", async () => {
+    const seen: (string | undefined)[] = [];
+    const base = new FakeAiService();
+    const searchConsole = {
+      configured: () => true,
+      email: () => "d@x.iam.gserviceaccount.com",
+      queries: async () => [
+        { query: "darf der arbeitgeber das beispielthema verbieten", clicks: 1, impressions: 50, position: 9 },
+        { query: "beispielthema muster vorlage", clicks: 4, impressions: 100, position: 4 },
+        { query: "wie lange gilt die probezeit", clicks: 0, impressions: 80, position: 20 },
+      ],
+    };
+    ai = fakeWith({ draft: async (input) => { seen.push(input.searchQuestions); return base.draft(input); } });
+    const storage = new FileStorage(dir);
+    app = buildServer({ config, prisma, storage, ai, fetcher: wpFetcher, searchConsole });
+    worker = new Worker({ prisma, ai, storage, fetcher: wpFetcher, searchConsole });
+    await app.ready();
+    const login = await app.inject({ method: "POST", url: "/api/auth/login", payload: { password: "geheim-passwort" } });
+    cookie = (login.headers["set-cookie"] as string).split(";")[0] ?? "";
+    const withGsc = (await app.inject({ method: "POST", url: "/api/sites", headers: { cookie }, payload: { name: "Mit", gscProperty: "https://kirmse.eu/" } })).json().id as string;
+    const without = (await app.inject({ method: "POST", url: "/api/sites", headers: { cookie }, payload: { name: "Ohne" } })).json().id as string;
+    const run = async (siteId: string) => {
+      const up = multipart([{ name: "mail.eml", type: "message/rfc822", content: "From: a@b.de\r\nSubject: X\r\nContent-Type: text/plain\r\n\r\nInhalt." }]);
+      const submissionId = (await app.inject({ method: "POST", url: `/api/sites/${siteId}/submissions`, payload: up.payload, headers: up.headers })).json().id as string;
+      await worker.tick();
+      const detail = (await app.inject({ method: "GET", url: `/api/submissions/${submissionId}`, headers: { cookie } })).json();
+      const post = (await app.inject({ method: "POST", url: `/api/topics/${detail.topics[0].id}/posts`, headers: { cookie } })).json();
+      await worker.tick();
+      return (await app.inject({ method: "GET", url: `/api/posts/${post.id}`, headers: { cookie } })).json();
+    };
+    const done = await run(withGsc);
+    expect(done.status).toBe("DRAFT_READY");
+    expect(seen[0]).toContain('"darf der arbeitgeber das beispielthema verbieten" (50 Einblendungen, Position 9,0)');
+    expect(seen[0]).not.toContain("probezeit");
+    expect(seen[0]).not.toContain("muster");
+    expect(done.researchNotes).toContain("Fragen aus der Search Console");
+    await run(without);
+    expect(seen[1]).toBeUndefined();
+  });
+
+  it("Auffindbarkeits-Check: ohne Adresse abgelehnt, unbekannte Website 404", async () => {
+    const siteId = (await app.inject({ method: "POST", url: "/api/sites", headers: { cookie }, payload: { name: "Ohne Adresse" } })).json().id as string;
+    expect((await app.inject({ method: "POST", url: `/api/sites/${siteId}/visibility`, headers: { cookie } })).statusCode).toBe(400);
+    expect((await app.inject({ method: "POST", url: "/api/sites/gibtsnicht/visibility", headers: { cookie } })).statusCode).toBe(404);
+  });
+
   it("uebergibt PDF als Base64 und Mails als Text an die KI", async () => {
     const seen: { kind: string; hasBase64: boolean; text?: string }[] = [];
     await setup(

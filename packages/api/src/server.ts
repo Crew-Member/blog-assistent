@@ -21,6 +21,7 @@ import { analyzeSeoPotential, seoOverview, seoThresholds } from "./lib/seo-poten
 import { parseClosingTargets, resolveClosing, siteClosing, targetFor } from "./lib/closing.js";
 import { escapeHtml } from "./lib/html.js";
 import { urlsIn } from "./lib/sources.js";
+import { checkSiteVisibility } from "./lib/visibility.js";
 import { autoLinkNorms } from "./lib/norms.js";
 import type { SearchConsole } from "./lib/gsc.js";
 import { keywordInText, seoChecks } from "./lib/seo.js";
@@ -753,6 +754,18 @@ export function buildServer({ config, prisma, storage, ai, images, fetcher, sear
     if (!site) return reply.code(404).send({ error: "Website nicht gefunden" });
     const idea = await prisma.topicIdea.create({ data: { siteId: site.id, origin: "own", ...body.data, whyNow: "Eigener Vorschlag" } });
     return reply.code(201).send(idea);
+  });
+
+  // Auffindbarkeit fuer Suchmaschinen und KI-Crawler: liest nur oeffentliche Seiten der Website (robots.txt, Sitemap, neuester Beitrag).
+  app.post<{ Params: { id: string } }>("/api/sites/:id/visibility", async (request, reply) => {
+    const site = await prisma.site.findUnique({ where: { id: request.params.id }, select: { baseUrl: true } });
+    if (!site) return reply.code(404).send({ error: "Website nicht gefunden" });
+    if (!site.baseUrl.trim()) return reply.code(400).send({ error: "Bei der Website ist keine Adresse eingetragen." });
+    try {
+      return await checkSiteVisibility(site.baseUrl, fetcher);
+    } catch (error) {
+      return reply.code(502).send({ error: `Die Prüfung ist fehlgeschlagen: ${error instanceof Error ? error.message : String(error)}` });
+    }
   });
 
   // Prueft die Verbindung zur Search Console fuer die Property dieser Website.

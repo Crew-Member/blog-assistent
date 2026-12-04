@@ -287,3 +287,39 @@ export function summarizePageDemand(page: GscRow[], pagePrevious: GscRow[], site
   if (related.length) parts.push(`Verwandte Suchbegriffe der Website, bei denen dieser Beitrag nicht auftaucht:\n${related.join("\n")}`);
   return { text: parts.join("\n\n").slice(0, 5000), count: page.length };
 }
+
+const QUESTION_STARTS = new Set([
+  "wie", "was", "wann", "wo", "wer", "wem", "wen", "wessen", "warum", "wieso", "weshalb", "welche", "welcher", "welches", "welchen", "welchem",
+  "wieviel", "wieviele", "wodurch", "wofür", "woran", "womit", "wozu", "wohin", "woher", "darf", "dürfen", "muss", "müssen", "kann", "können",
+  "ist", "sind", "hat", "haben", "gibt", "soll", "sollte", "sollen", "lohnt", "wird", "werden", "bis", "ab", "gilt", "gelten", "reicht", "braucht", "brauche", "brauchen",
+]);
+const STOP_STEMS = new Set(["wird", "werden", "sind", "gibt", "muss", "müsse", "kann", "könne", "darf", "dürfe", "wann", "welc", "einer", "eine", "einen", "nicht", "oder", "auch", "wenn", "dass", "durc", "gegen", "nach", "über", "unter", "arbei"]);
+
+const stemsOf = (text: string): string[] =>
+  [...new Set(text.toLowerCase().split(/[^a-zäöüß0-9]+/).filter((w) => w.length >= 4).map((w) => w.slice(0, 5)).filter((s) => !STOP_STEMS.has(s)))];
+
+/** Sieht die Suchanfrage wie eine Frage aus (Fragewort am Anfang oder Fragezeichen)? */
+export function isQuestionQuery(query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (q.includes("?")) return true;
+  const words = q.split(/\s+/);
+  return words.length >= 3 && QUESTION_STARTS.has(words[0] ?? "");
+}
+
+/**
+ * Echte Suchanfragen der Website, die als Frage formuliert sind und zum Thema passen (gemeinsamer Wortstamm mit Titel, Stichwoertern oder Blickwinkel).
+ * Grundlage fuer Fragenabschnitt und Zwischenueberschriften: So fragen Nutzer tatsaechlich.
+ */
+export function questionQueries(rows: GscRow[], topicText: string, max = 8): GscRow[] {
+  const topic = stemsOf(topicText);
+  if (topic.length === 0) return [];
+  return rows
+    .filter((r) => r.impressions >= 3 && isQuestionQuery(r.query))
+    .filter((r) => stemsOf(r.query).some((s) => topic.includes(s)))
+    .sort((a, b) => b.impressions - a.impressions)
+    .slice(0, max);
+}
+
+export function formatQuestionQueries(rows: GscRow[]): string {
+  return rows.map((r) => `- "${r.query}" (${r.impressions} Einblendungen, Position ${r.position.toFixed(1).replace(".", ",")})`).join("\n");
+}

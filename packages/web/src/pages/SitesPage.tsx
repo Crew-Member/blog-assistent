@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { api, type Site, type StyleSample, type WpTestResult } from "../api";
+import { api, type Site, type StyleSample, type VisibilityReport, type WpTestResult } from "../api";
 import { useLoad } from "../hooks";
-import { Chip, EmptyState, Icon, PageHeader } from "../ui";
+import { Chip, EmptyState, Icon, PageHeader, Spinner } from "../ui";
 
 const EMPTY = { name: "", baseUrl: "", language: "de", audience: "", tone: "", styleGuide: "", disclaimer: "", closingHtml: "", closingTargets: "", preferredLinks: "", portfolio: "", gscProperty: "", competitionCheck: true, structureSummary: true, structureFaq: true, imageStyleGuide: "", aiNoticeText: "", labelAiImages: true, wpUsername: "", wpAppPassword: "", clearWpPassword: false };
 
@@ -146,6 +146,58 @@ function WordPressAccess({
   );
 }
 
+const VIS_GROUPS = { crawler: "Crawler (Suchmaschinen und KI)", technik: "Technik der Website", beitrag: "Neuester Beitrag" } as const;
+const VIS_ICON = { ok: "✓", warn: "!", fail: "✗", info: "i" } as const;
+
+/** Prüft, ob Suchmaschinen und KI-Crawler die Website finden und lesen dürfen (nur öffentliche Seiten, ändert nichts). */
+function VisibilityCheckPanel({ siteId }: { siteId: string }) {
+  const [report, setReport] = useState<VisibilityReport>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+
+  async function run() {
+    setBusy(true);
+    setError(undefined);
+    try {
+      setReport(await api.post<VisibilityReport>(`/api/sites/${siteId}/visibility`));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const counts = report ? { fail: report.checks.filter((c) => c.status === "fail").length, warn: report.checks.filter((c) => c.status === "warn").length } : undefined;
+  return (
+    <div className="stack">
+      <span className="muted">
+        Prüft die öffentlichen Seiten der Website: robots.txt (dürfen Google, Bing, ChatGPT-Suche, Claude, Perplexity und KI-Training zugreifen?), Sitemap, „noindex“, Canonical, Artikel-Daten (Schema), Autor und Datum am neuesten Beitrag. Es wird nichts verändert und nichts gekostet.
+      </span>
+      <div className="row">
+        <button type="button" className="secondary" disabled={busy} onClick={() => void run()}>{busy ? <><Spinner /> Prüfe …</> : "Auffindbarkeit jetzt prüfen"}</button>
+        {report && counts && <span className={counts.fail ? "error" : counts.warn ? "muted" : "ok"}>{counts.fail} Fehler, {counts.warn} Hinweise</span>}
+      </div>
+      {error && <span className="error">{error}</span>}
+      {report && (Object.keys(VIS_GROUPS) as (keyof typeof VIS_GROUPS)[]).map((group) => {
+        const items = report.checks.filter((c) => c.group === group);
+        if (items.length === 0) return null;
+        return (
+          <div key={group} className="stack" style={{ gap: 4 }}>
+            <strong>{VIS_GROUPS[group]}{group === "beitrag" && report.samplePost ? `: ${report.samplePost.title}` : ""}</strong>
+            {items.map((c) => (
+              <div key={c.id} className="row" style={{ alignItems: "flex-start", gap: 8, flexWrap: "nowrap" }}>
+                <Chip tone={c.status === "ok" ? "success" : c.status === "fail" ? "danger" : c.status === "warn" ? "warn" : "neutral"}>{VIS_ICON[c.status]}</Chip>
+                <span><strong>{c.label}:</strong> {c.message}</span>
+              </div>
+            ))}
+          </div>
+        );
+      })}
+      {report && <span className="muted">Stand: {new Date(report.checkedAt).toLocaleString("de-DE")}. Es werden nur öffentliche Seiten gelesen; hinter Zugangsschutz oder Cloudflare-Prüfungen kann das Ergebnis abweichen.</span>}
+    </div>
+  );
+}
+
 /** Einklappbarer Abschnitt im Website-Formular. */
 function FormSection({ title, hint, open, children }: { title: string; hint?: string; open?: boolean; children: React.ReactNode }) {
   return (
@@ -236,6 +288,11 @@ function SiteForm({ initial, onSaved, onCancel }: { initial?: Site; onSaved: () 
         <input value={form.gscProperty} onChange={set("gscProperty")} placeholder="https://kirmse.eu/" />
       </label>
       </FormSection>
+      {initial && initial.baseUrl && (
+        <FormSection title="Auffindbarkeit" hint="Prüfung für Suchmaschinen und KI-Crawler (robots.txt, Sitemap, Schema, Autor)">
+          <VisibilityCheckPanel siteId={initial.id} />
+        </FormSection>
+      )}
       <FormSection title="WordPress-Zugang" hint="Benutzername und Anwendungspasswort">
         <WordPressAccess site={initial} form={form} set={set} setForm={setForm} />
       </FormSection>

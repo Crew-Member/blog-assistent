@@ -1,7 +1,7 @@
 import { autoLinkNorms } from "./lib/norms.js";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { explainAiError } from "./ai/errors.js";
-import { demandPeriods, summarizePageDemand, type SearchConsole } from "./lib/gsc.js";
+import { demandPeriods, formatQuestionQueries, questionQueries, summarizePageDemand, type GscRow, type SearchConsole } from "./lib/gsc.js";
 import { siteClosing } from "./lib/closing.js";
 import type { RevisionInput, AiDocument, AiService, CompetitionGuidance, DraftResult, FactCheckResult, ResearchResult, SiteProfile, TopicProposal } from "./ai/types.js";
 import { escapeHtml, sanitizePostHtml, applyLinkPolicy, urlKey } from "./lib/html.js";
@@ -379,8 +379,19 @@ async function generatePostRun(deps: PipelineDeps, postId: string): Promise<void
         await prisma.post.update({ where: { id: postId }, data: { competition: result.stored as unknown as Prisma.InputJsonValue } });
       }
     }
+    // Echte Fragen der Zielgruppe aus der Search Console (optional; Fehler stoppen den Beitrag nie).
+    let questionRows: GscRow[] = [];
+    if (post.site.gscProperty && deps.searchConsole?.configured()) {
+      try {
+        const rows = await deps.searchConsole.queries(post.site.gscProperty, ...demandPeriods().current);
+        questionRows = questionQueries(rows, [topic.title, topic.angle, ...topic.keywords, revision?.title ?? ""].join(" "));
+      } catch {
+        questionRows = [];
+      }
+    }
+    const searchQuestions = questionRows.length ? formatQuestionQueries(questionRows) : "";
     const uploaded = await loadAiDocuments(deps, post.topic.submissionId);
-    const draft = await ai.draft({ site, topic, research, styleSamples, documents: uploaded, relatedPosts, ...(competition ? { competition } : {}), ...(revision ? { revision } : {}), structure: { summary: post.site.structureSummary, faq: post.site.structureFaq } });
+    const draft = await ai.draft({ site, topic, research, styleSamples, documents: uploaded, ...(searchQuestions ? { searchQuestions } : {}), relatedPosts, ...(competition ? { competition } : {}), ...(revision ? { revision } : {}), structure: { summary: post.site.structureSummary, faq: post.site.structureFaq } });
     // Bekannte interne Ziele: Liste der Website plus Links, die schon im Originalbeitrag standen.
     const originalLinks = [...(revision?.html ?? "").matchAll(/href="([^"]+)"/g)].map((m) => (m[1] ?? "").replace(/&amp;/g, "&"));
     const internalLinks = [...relatedPosts.map((p) => ({ title: p.title, url: p.url })), ...originalLinks.map((url) => ({ title: "", url }))];
@@ -412,7 +423,7 @@ async function generatePostRun(deps: PipelineDeps, postId: string): Promise<void
     // Entwurf sofort sichern: schlaegt der Faktencheck fehl, geht die Arbeit nicht verloren.
     await prisma.post.update({
       where: { id: postId },
-      data: { ...draftFields, status: "FACTCHECKING", contentHtml: assemblePostHtml(draft.contentHtml, post.site.disclaimer, siteClosing(post.site), new Date(), rev?.publishedAt), unverifiedClaims: draft.unverifiedClaims },
+      data: { ...draftFields, ...(searchQuestions ? { researchNotes: `${draft.changeSummary.trim() ? `Änderungen gegenüber dem Original:\n${draft.changeSummary.trim()}\n\n` : ""}${research.notes}\n\nFragen aus der Search Console (für Überschriften und Fragenabschnitt herangezogen):\n${searchQuestions}` } : {}), status: "FACTCHECKING", contentHtml: assemblePostHtml(draft.contentHtml, post.site.disclaimer, siteClosing(post.site), new Date(), rev?.publishedAt), unverifiedClaims: draft.unverifiedClaims },
     });
 
     // Primaerquellen direkt abrufen: Quellen aus der Recherche und im Entwurf verlinkte amtliche Seiten.

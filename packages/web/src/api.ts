@@ -369,3 +369,18 @@ export interface BacklinkResult {
   checked: number;
   suggestions: BacklinkSuggestion[];
 }
+
+export interface VisibilityCheck {
+  id: string;
+  group: "crawler" | "technik" | "beitrag";
+  label: string;
+  status: "ok" | "warn" | "fail" | "info";
+  message: string;
+}
+
+export interface VisibilityReport {
+  checkedAt: string;
+  baseUrl: string;
+  samplePost?: { title: string; url: string };
+  checks: VisibilityCheck[];
+}

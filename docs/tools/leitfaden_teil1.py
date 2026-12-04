@@ -138,6 +138,14 @@ steps([
 box("Elementor", "Die Website kirmse.eu nutzt Elementor. Damit die REST-Antworten sauber bleiben, muss unter Elementor → Einstellungen → Erweitert die <b>CSS-Druckmethode</b> auf „Externe Datei“ stehen. Das ist bei dir bereits so eingestellt.")
 h2("3.7 Der Stilleitfaden in der Praxis")
 para("Ein guter Leitfaden enthält sechs Teile: Zielgruppe, Ton und Ansprache, Genauigkeitsregeln (Aktenzeichen exakt, Trennung von Urteil und Einschätzung), Aufbau (Reihenfolge der Abschnitte, Überschriften mit Thema, Länge), Regeln für Quellen und Links, und eine Liste dessen, was vermieden werden soll (Floskeln, absolute Aussagen, Rechtsberatung im Einzelfall). Die fertigen Fassungen für kirmse.eu und kdsb.gmbh hast du gesondert erhalten. Passe sie an, wenn dir ein wiederkehrender Fehler in den Entwürfen auffällt: Eine Zeile im Leitfaden wirkt bei allen künftigen Beiträgen.")
+h2("3.8 Auffindbarkeit prüfen (Suchmaschinen und KI)")
+para("Beim Bearbeiten einer Website gibt es den einklappbaren Abschnitt <b>„Auffindbarkeit“</b> (sichtbar, sobald eine Adresse eingetragen ist). Ein Klick auf <b>„Auffindbarkeit jetzt prüfen“</b> liest die öffentlichen Seiten der Website und meldet, ob Suchmaschinen und KI-Systeme sie finden und lesen dürfen. Es wird nichts verändert und nichts gekostet.")
+table(["Gruppe", "Was geprüft wird"], [
+    ["Crawler", "Lässt die robots.txt Google, Bing, die KI-Suchen (ChatGPT-Suche, Claude, Perplexity) und die KI-Trainingscrawler (GPTBot, ClaudeBot, Google-Extended u. a.) zu? Gesperrte Suchmaschinen sind ein Fehler, gesperrte KI-Suchen ein Hinweis, gesperrtes KI-Training nur eine Information (das ist oft eine bewusste Entscheidung)."],
+    ["Technik", "Startseite erreichbar, HTTPS, XML-Sitemap (und ob die robots.txt sie nennt), „noindex“ auf der Startseite, Sprachangabe, vorhandene llms.txt (ein belegter Einfluss auf KI-Antworten ist nicht bekannt)."],
+    ["Neuester Beitrag", "„noindex“, Canonical-Link, Meta-Description, genau eine H1, Open Graph (Vorschau beim Teilen), strukturierte Daten (Artikel mit Autor sowie Veröffentlichungs- und Änderungsdatum)."],
+], [3.2, 13.2])
+box("Grenzen", "Die Prüfung sieht nur, was ein Besucher ohne Anmeldung sieht. Hinter Zugangsschutz oder Bot-Prüfungen (z. B. Cloudflare) kann das Ergebnis abweichen. Fehlende Autoren- oder Schema-Daten behebst du in WordPress bzw. Rank Math (Titel &amp; Meta → Beiträge → Schema-Typ „Article“; Benutzerprofil mit Namen und Kurzvita), nicht im Blog-Assistenten.", "warn")
 page_break()
 
 # ---------------------------------------------------------------- 4
@@ -184,6 +192,8 @@ para("Die Prüfung zeigt, ob Titel- und Meta-Länge stimmen, das Fokus-Keyword i
 shot("t-seo.png", 13.0, "Abb. 4: Reiter „SEO“ – Prüfliste und Vergleich mit den Top-Ergebnissen (Platzhalterdaten).")
 h2("4.4 Das Fokus-Keyword")
 para("Die KI wählt ein Fokus-Keyword aus 2 bis 4 Wörtern, wie deine Zielgruppe es eintippen würde. Es muss wörtlich vorkommen: im ersten Satz, in mindestens einer Zwischenüberschrift und mit einer Dichte von 1,0 bis 1,5 %. Liegt die Dichte nach dem Schreiben unter 0,9 %, bessert das Tool den Text einmal automatisch nach. Das Ergebnis wird nur übernommen, wenn Links, Überschriften und Umfang gleich bleiben. Das Keyword kannst du im Reiter „Text“ jederzeit ändern.")
+h3("Echte Fragen aus der Search Console")
+para("Ist bei der Website eine Search-Console-Property hinterlegt, liest das Tool vor dem Schreiben die Suchanfragen der letzten 28 Tage und sucht solche, die als <b>Frage</b> formuliert sind und zum Thema passen („darf der Arbeitgeber … verbieten“, „ist … Pflicht“). Die stärksten davon bekommt die KI als Vorgabe für den Fragenabschnitt und für Zwischenüberschriften, jeweils mit direkter, belegter Antwort. Welche Fragen herangezogen wurden, steht im Reiter „Prüfung“ unter den Recherchenotizen. Ohne Search Console oder ohne passende Fragen läuft alles wie bisher.")
 h2("4.5 Falsche Website gewählt: Website wechseln")
 para("Hast du einen Upload für die falsche Website angelegt, musst du nicht neu beginnen. Oben auf der Beitragsseite (unter der Überschrift) gibt es den einklappbaren Bereich <b>„Falsche Website gewählt? Website wechseln“</b>:")
 steps([

@@ -618,3 +618,72 @@ describe("autoLinkNorms", () => {
     expect(kept.match(/<a /g)).toHaveLength(2);
   });
 });
+
+describe("Fragen aus der Search Console", () => {
+  const rows = [
+    { query: "ist eine kündigung im homeoffice möglich", clicks: 1, impressions: 40, position: 12.4 },
+    { query: "darf der arbeitgeber homeoffice verbieten", clicks: 2, impressions: 90, position: 8.1 },
+    { query: "homeoffice vertrag muster", clicks: 3, impressions: 120, position: 5 },
+    { query: "wie lange gilt die probezeit", clicks: 0, impressions: 70, position: 15 },
+    { query: "was kostet ein anwalt?", clicks: 0, impressions: 2, position: 30 },
+    { query: "ist homeoffice pflicht", clicks: 0, impressions: 55, position: 9 },
+  ];
+
+  it("erkennt Fragen und filtert nach Thema, stärkste zuerst", async () => {
+    const { isQuestionQuery, questionQueries, formatQuestionQueries } = await import("./gsc.js");
+    expect(isQuestionQuery("darf der arbeitgeber homeoffice verbieten")).toBe(true);
+    expect(isQuestionQuery("homeoffice vertrag muster")).toBe(false);
+    expect(isQuestionQuery("homeoffice?")).toBe(true);
+    const hits = questionQueries(rows, "Homeoffice: Rechte und Pflichten im Arbeitsrecht");
+    expect(hits.map((r) => r.query)).toEqual(["darf der arbeitgeber homeoffice verbieten", "ist homeoffice pflicht", "ist eine kündigung im homeoffice möglich"]);
+    expect(formatQuestionQueries(hits.slice(0, 1))).toBe('- "darf der arbeitgeber homeoffice verbieten" (90 Einblendungen, Position 8,1)');
+    expect(questionQueries(rows, "")).toEqual([]);
+  });
+});
+
+describe("Auffindbarkeits-Check", () => {
+  const robotsTxt = "User-agent: *\nDisallow: /wp-admin/\n\nUser-agent: GPTBot\nDisallow: /\n\nUser-agent: PerplexityBot\nDisallow: /blog/\nAllow: /blog/offen/\n\nSitemap: https://93.184.216.34/sitemap_index.xml\n";
+
+  it("liest robots.txt: Gruppe des Crawlers vor '*', längste Regel gewinnt", async () => {
+    const { parseRobots, robotsAllows } = await import("./visibility.js");
+    const robots = parseRobots(robotsTxt);
+    expect(robots.sitemaps).toEqual(["https://93.184.216.34/sitemap_index.xml"]);
+    expect(robotsAllows(robots, "GPTBot", "/")).toBe(false);
+    expect(robotsAllows(robots, "ClaudeBot", "/blog/x/")).toBe(true);
+    expect(robotsAllows(robots, "Googlebot", "/wp-admin/x")).toBe(false);
+    expect(robotsAllows(robots, "PerplexityBot", "/blog/a/")).toBe(false);
+    expect(robotsAllows(robots, "PerplexityBot", "/blog/offen/a/")).toBe(true);
+    expect(robotsAllows(parseRobots(""), "GPTBot", "/")).toBe(true);
+  });
+
+  it("meldet gesperrte Crawler, fehlende Daten und prüft den neuesten Beitrag", async () => {
+    const { checkSiteVisibility, readJsonLd } = await import("./visibility.js");
+    const post = `<html lang="de"><head><title>T</title><link rel="canonical" href="https://93.184.216.34/blog/neu/"><meta name="description" content="${"x".repeat(80)}">
+<meta property="og:title" content="T"><script type="application/ld+json">{"@graph":[{"@type":"Person","@id":"#p","name":"Dr. Kirmse"},{"@type":"BlogPosting","author":{"@id":"#p"},"datePublished":"2026-01-01","dateModified":"2026-02-01"}]}</script></head><body><h1>T</h1><h1>Zweite</h1></body></html>`;
+    const fetcher = (async (url: string | URL | Request) => {
+      const u = String(url);
+      if (u.endsWith("/robots.txt")) return new Response(robotsTxt);
+      if (u.includes("/wp-json/wp/v2/posts")) return new Response(JSON.stringify([{ id: 1, title: { rendered: "Neu" }, link: "https://93.184.216.34/blog/neu/", date: "2026-01-01T00:00:00", excerpt: { rendered: "" } }]));
+      if (u.endsWith("/sitemap_index.xml")) return new Response("<sitemapindex></sitemapindex>");
+      if (u.endsWith("/llms.txt")) return new Response("nicht da", { status: 404 });
+      if (u.endsWith("/blog/neu/")) return new Response(post);
+      if (u === "https://93.184.216.34/") return new Response('<html lang="de"><head><meta name="robots" content="noindex"></head></html>');
+      return new Response("", { status: 404 });
+    }) as typeof fetch;
+    const report = await checkSiteVisibility("https://93.184.216.34", fetcher);
+    const by = (id: string) => report.checks.find((c) => c.id === id);
+    expect(by("bot-GPTBot")?.status).toBe("info");
+    expect(by("bot-Googlebot")?.status).toBe("ok");
+    expect(by("bot-ClaudeBot")?.status).toBe("ok");
+    expect(by("sitemap")?.status).toBe("ok");
+    expect(by("home-noindex")?.status).toBe("fail");
+    expect(by("canonical")?.status).toBe("ok");
+    expect(by("h1")?.status).toBe("warn");
+    expect(by("open-graph")?.status).toBe("warn");
+    expect(by("schema")?.status).toBe("ok");
+    expect(by("schema-author")?.status).toBe("ok");
+    expect(by("schema-dates")?.status).toBe("ok");
+    expect(report.samplePost?.title).toBe("Neu");
+    expect(readJsonLd("<p>kein JSON-LD</p>").types).toEqual([]);
+  });
+});

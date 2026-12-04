@@ -86,6 +86,8 @@ export interface DraftInput {
   structure?: { summary: boolean; faq: boolean };
   /** Originalunterlagen des Uploads (Urteile, Mails, abgerufene Links): der Beitrag orientiert sich hauptsaechlich an deren Wortlaut. */
   documents?: AiDocument[];
+  /** Echte, als Frage formulierte Suchanfragen der Website zum Thema (Search Console) fuer Fragenabschnitt und Ueberschriften. */
+  searchQuestions?: string;
 }
 
 export const refineResultSchema = z.object({ contentHtml: z.string().min(1), note: z.string() });

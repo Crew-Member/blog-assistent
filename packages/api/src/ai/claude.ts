@@ -534,6 +534,9 @@ export class ClaudeAiService implements AiService {
           styleSamplesBlock(input.styleSamples),
           topicBlock(input.topic),
           structureBlock(input.structure),
+          input.searchQuestions
+            ? `Echte Suchanfragen als Fragen (Google Search Console, letzte 28 Tage, passend zum Thema):\n${input.searchQuestions}\nNutze die passendsten davon als h3 im Fragenabschnitt (falls vorgesehen) oder als Wortlaut einer h2/h3, formuliert wie eingetippt als vollstaendige Frage, und beantworte sie direkt und belegt. Nimm nur Fragen auf, die der Beitrag aus den Belegen beantworten kann; erfinde keine Antworten.`
+            : "",
           input.revision ? revisionBlock(input.revision) : "",
           `Recherchenotizen:\n${input.research.notes}`,
           `Gefundene Quellen (nur diese duerfen in sources erscheinen):\n${sourceList}`,

@@ -142,6 +142,7 @@ h1("11. Qualität, Links und Recht")
 h2("11.1 Regeln, die das Tool selbst beachtet")
 bullets([
     "<b>Fakten:</b> Nur belegte Aussagen. Aktenzeichen, Normen, Daten und Beträge exakt wie in der Quelle. Unbelegtes wird entfernt, entschärft oder zur Prüfung markiert.",
+    "<b>Antwort zuerst:</b> Jeder Abschnitt beginnt mit einem Satz, der die Frage der Überschrift direkt beantwortet; wichtige Begriffe werden einmal klar definiert, Zahlen, Fristen und Aktenzeichen stehen in vollständigen, aus sich heraus verständlichen Sätzen. Das erleichtert Auszüge in der Google-Suche und das Zitieren durch KI-Systeme.",
     "<b>Originalunterlagen haben Vorrang:</b> Liegt ein Urteil vor (Datei oder Link), orientiert sich der Entwurf hauptsächlich an dessen Wortlaut; die Recherche ergänzt nur. Meta-Sätze wie „Das Original-Urteil stand nicht zur Verfügung“ gehören nicht in den Beitragstext.",
     "<b>Zitierte Urteile werden verlinkt</b>, bevorzugt auf die Website des Gerichts. Die Fundstelle steht immer auch im Text.",
     "<b>Normen der DSGVO und des BDSG werden automatisch verlinkt</b> auf dsgvo-online.net, z. B. „Art. 6 Abs. 1 lit. f DSGVO“ auf die Seite zu Art. 6 und „§ 26 BDSG“ auf die Seite zu § 26. Verlinkt wird je Norm nur die erste Fundstelle im Fließtext (nicht in Überschriften). Diese Links zählen nicht gegen die Obergrenze externer Links. Hat die KI eine solche Norm schon anders verlinkt, wird der Link auf dsgvo-online.net umgestellt. Aufzählungen wie „Art. 6, 7 und 9 DSGVO“ werden nicht verlinkt; bereits gespeicherte Beiträge bleiben unverändert, bis du sie nachschärfst. Die Links erscheinen beim Erstellen und nach jeder KI-Nachschärfung; setzt du sie von Hand im Reiter Text, bleiben sie erhalten.",
@@ -220,6 +221,7 @@ table(["Prüfpunkt", "Was zu prüfen ist"], [
     ["Inhalt", "Aussagen sind richtig und aktuell; Einschätzungen sind als solche gekennzeichnet; Ton passt zum Stilleitfaden."],
     ["Überschriften", "Jede Überschrift nennt das Thema; Kurzfassung und Fragenabschnitt passen zum Text."],
     ["SEO", "Titel 20 bis 65 Zeichen, Meta-Description 70 bis 155 Zeichen, Fokus-Keyword in Titel, Meta, Einstieg, Überschrift und Slug; Dichte etwa 1 bis 1,5 %."],
+    ["Aufbau", "Jeder Abschnitt beginnt mit der Antwort; Fragen im Fragenabschnitt sind so formuliert, wie sie die Zielgruppe stellt; Kernaussagen sind einzeln zitierbar."],
     ["Links", "Fundstellen stehen auch im Text; Links führen auf die richtige Seite (auch die Normlinks auf dsgvo-online.net); keine Wettbewerber."],
     ["Bild", "Motiv passt zum Thema; Alt-Text gesetzt; Quelle bzw. KI-Kennzeichnung korrekt; Datei verkleinert."],
     ["WordPress", "Kategorien gewählt, <b>Hauptkategorie</b> gesetzt; Schlagwörter geprüft; Entwurf im Editor angesehen; Tabellen und Elementor-Darstellung geprüft."],
