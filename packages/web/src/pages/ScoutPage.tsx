@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { api, type ScoutState, type Site } from "../api";
+import { api, type ClusterState, type ScoutState, type Site, type TopicClusterItem } from "../api";
 import { useLoad } from "../hooks";
 import { Chip, EmptyState, Icon, PageHeader, Spinner, relTime } from "../ui";
 
@@ -104,10 +104,10 @@ function ScoutCard({ site }: { site: Site }) {
         <div key={idea.id} className="card stack" style={{ boxShadow: "none" }}>
           <div className="row spread">
             <strong>{idea.title}</strong>
-            <span className="row" style={{ flex: "0 0 auto", gap: 6 }}>{idea.origin === "own" && <Chip tone="info">Eigener Vorschlag</Chip>}{idea.origin === "focus" && <Chip tone="info">Gezielt gesucht</Chip>}{idea.origin !== "own" && <Chip tone={URGENCY[idea.urgency].tone}>{URGENCY[idea.urgency].label}</Chip>}</span>
+            <span className="row" style={{ flex: "0 0 auto", gap: 6 }}>{idea.origin === "own" && <Chip tone="info">Eigener Vorschlag</Chip>}{idea.origin === "cluster" && <Chip tone="info">Aus Themencluster</Chip>}{idea.origin === "focus" && <Chip tone="info">Gezielt gesucht</Chip>}{idea.origin !== "own" && idea.origin !== "cluster" && <Chip tone={URGENCY[idea.urgency].tone}>{URGENCY[idea.urgency].label}</Chip>}</span>
           </div>
           <span className="muted">{[idea.area, idea.keyword && `Suchbegriff: ${idea.keyword}`].filter(Boolean).join(" · ")}</span>
-          {idea.origin !== "own" && <span><strong>Warum jetzt:</strong> {idea.whyNow}</span>}
+          {idea.origin !== "own" && <span><strong>{idea.origin === "cluster" ? "Einordnung" : "Warum jetzt"}:</strong> {idea.whyNow}</span>}
           {idea.demandNote && <span><strong>Suchdaten:</strong> {idea.demandNote}</span>}
           {idea.angle && <span><strong>Nutzen für Leser:</strong> {idea.angle}</span>}
           {idea.sources.length > 0 && (
@@ -157,9 +157,125 @@ function ScoutCard({ site }: { site: Site }) {
   );
 }
 
+function ClusterBlock({ cluster, busy, onIdea }: { cluster: TopicClusterItem; busy: boolean; onIdea: (cluster: TopicClusterItem, index: number) => void }) {
+  const others = cluster.members.filter((m) => !m.isPillar);
+  const withoutLink = cluster.pillarUrl && cluster.linksChecked > 0 ? others.filter((m) => !m.linksToPillar) : [];
+  return (
+    <details className="card fold-card" style={{ boxShadow: "none" }}>
+      <summary>
+        <strong>{cluster.name}</strong>{" "}
+        <Chip tone="neutral">{cluster.members.length} Beitr{cluster.members.length === 1 ? "ag" : "äge"}</Chip>{" "}
+        <Chip tone={cluster.pillarUrl ? "success" : "warn"}>{cluster.pillarUrl ? "Hauptseite vorhanden" : "Hauptseite fehlt"}</Chip>{" "}
+        {cluster.gaps.length > 0 && <Chip tone="info">{cluster.gaps.length} Lücke{cluster.gaps.length === 1 ? "" : "n"}</Chip>}
+      </summary>
+      <div className="stack" style={{ marginTop: 10 }}>
+        {cluster.summary && <span className="muted">{cluster.summary}{cluster.area ? ` (${cluster.area})` : ""}</span>}
+        {cluster.pillarUrl && (
+          <span>
+            <strong>Hauptseite:</strong> <a href={cluster.pillarUrl} target="_blank" rel="noreferrer noopener">{cluster.pillarTitle}</a>
+            {cluster.linksChecked > 0 && others.length > 0 && (
+              <> – {others.length - withoutLink.length} von {others.length} Beiträgen des Clusters verlinken sie{withoutLink.length > 0 ? ", " : "."}{withoutLink.length > 0 && <strong>{withoutLink.length} nicht</strong>}</>
+            )}
+          </span>
+        )}
+        {withoutLink.length > 0 && (
+          <span className="muted">
+            Ohne Link auf die Hauptseite: {withoutLink.map((m, i) => <span key={m.url}>{i > 0 && " · "}<a href={m.url} target="_blank" rel="noreferrer noopener">{m.title}</a></span>)}. Tipp: Unter „Überarbeiten“ → „Rückwärts-Verlinkung“ die Hauptseite wählen; das Tool liefert fertige Sätze mit Link.
+          </span>
+        )}
+        {cluster.members.length > 0 && (
+          <details>
+            <summary>Beiträge im Cluster ({cluster.members.length})</summary>
+            <div className="list">
+              {cluster.members.map((m) => (
+                <div key={m.url} className="list-item">
+                  <div className="list-main">
+                    <div className="list-title"><a href={m.url} target="_blank" rel="noreferrer noopener">{m.title}</a></div>
+                    <div className="list-meta">
+                      {m.isPillar ? <span className="chip">Hauptseite</span> : cluster.linksChecked > 0 && cluster.pillarUrl ? <span>{m.linksToPillar ? "verlinkt die Hauptseite" : "verlinkt die Hauptseite nicht"}</span> : null}
+                      {cluster.linksChecked > 0 && <span>{m.linksIn} eingehende, {m.linksOut} ausgehende Links im Cluster</span>}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </details>
+        )}
+        {cluster.gaps.length > 0 && (
+          <div className="stack" style={{ gap: 6 }}>
+            <strong>Fehlende Themen</strong>
+            {cluster.gaps.map((g, i) => (
+              <div key={`${g.title}-${i}`} className="card stack" style={{ boxShadow: "none" }}>
+                <div className="row spread">
+                  <strong>{g.title}</strong>
+                  {g.pillar && <Chip tone="warn">Hauptseite</Chip>}
+                </div>
+                <span className="muted">{g.keyword && `Suchbegriff: ${g.keyword}`}</span>
+                {g.angle && <span><strong>Nutzen für Leser:</strong> {g.angle}</span>}
+                {g.why && <span><strong>Warum:</strong> {g.why}</span>}
+                <div className="row">
+                  {g.ideaId ? <span className="ok">Als Idee gemerkt (siehe Liste oben)</span> : <button className="secondary" disabled={busy} onClick={() => onIdea(cluster, i)}>Als Idee übernehmen</button>}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </details>
+  );
+}
+
+function ClusterCard({ site, onIdeasChanged }: { site: Site; onIdeasChanged: () => void }) {
+  const state = useLoad(() => api.get<ClusterState>(`/api/sites/${site.id}/clusters`));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const data = state.data;
+
+  async function run(action: () => Promise<unknown>) {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await action();
+      await state.reload();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!data) return <div className="card">{state.error ? <span className="error">{state.error}</span> : <span className="muted"><Spinner /> Themencluster werden geladen …</span>}</div>;
+  return (
+    <div className="card stack">
+      <div className="card-title"><Icon name="search" /> Themencluster</div>
+      <span className="muted">
+        Ordnet die vorhandenen Beiträge der Website zu Themenfeldern, nennt je Feld die Hauptseite (Überblicksbeitrag, auf den die anderen verlinken sollten), zeigt, welche Beiträge sie schon verlinken, und schlägt fehlende Unterthemen vor, die du als Idee übernehmen kannst. Kosten: eine KI-Anfrage mit dem leichten Modell (wenige Cent); es wird nichts geändert und nichts geschrieben.
+      </span>
+      <div className="row">
+        <button className="secondary" disabled={busy || !data.canAnalyze} onClick={() => void run(() => api.post(`/api/sites/${site.id}/clusters/analyze`))}>
+          {busy ? <><Spinner /> Analysiere – das dauert etwa eine Minute …</> : data.analyzedAt ? "Neu analysieren" : "Themencluster analysieren"}
+        </button>
+        {data.analyzedAt && !busy && <span className="muted">Letzte Analyse {relTime(data.analyzedAt)}{data.info ? ` – ${data.info}` : ""}</span>}
+        {!data.canAnalyze && <span className="muted">Trage bei der Website eine Adresse oder ein Themenportfolio ein.</span>}
+      </div>
+      {error && <span className="error">{error}</span>}
+      {data.analyzedAt && data.clusters.length === 0 && !busy && <span className="muted">Es wurden keine Themencluster gefunden.</span>}
+      {data.clusters.map((cluster) => (
+        <ClusterBlock
+          key={cluster.id}
+          cluster={cluster}
+          busy={busy}
+          onIdea={(c, index) => void run(async () => { await api.post(`/api/clusters/${c.id}/gaps/${index}/idea`); onIdeasChanged(); })}
+        />
+      ))}
+    </div>
+  );
+}
+
 export function ScoutPage() {
   const sites = useLoad(() => api.get<Site[]>("/api/sites"));
   const [siteId, setSiteId] = useState("");
+  const [ideasVersion, setIdeasVersion] = useState(0);
   const list = sites.data ?? [];
   const active = list.find((s) => s.id === siteId) ?? list[0];
 
@@ -179,7 +295,8 @@ export function ScoutPage() {
         </div>
       )}
       {active && !active.portfolio.trim() && !active.baseUrl && <span className="error">Für diese Website sind weder ein Themenportfolio noch eine Adresse hinterlegt. Trage unter „Websites“ Schwerpunkte ein.</span>}
-      {active && <ScoutCard key={active.id} site={active} />}
+      {active && <ScoutCard key={`${active.id}-${ideasVersion}`} site={active} />}
+      {active && <ClusterCard key={`cluster-${active.id}`} site={active} onIdeasChanged={() => setIdeasVersion((v) => v + 1)} />}
     </>
   );
 }

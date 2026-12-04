@@ -277,7 +277,7 @@ export interface TopicIdea {
   sources: { title: string; url: string }[];
   postId: string | null;
   doneAt: string | null;
-  origin: "scout" | "focus" | "own";
+  origin: "scout" | "focus" | "own" | "cluster";
 }
 
 export interface ScoutState {
@@ -383,4 +383,42 @@ export interface VisibilityReport {
   baseUrl: string;
   samplePost?: { title: string; url: string };
   checks: VisibilityCheck[];
+}
+
+export interface ClusterMember {
+  title: string;
+  url: string;
+  linksToPillar: boolean;
+  linksOut: number;
+  linksIn: number;
+  isPillar: boolean;
+}
+
+export interface ClusterGap {
+  title: string;
+  keyword: string;
+  angle: string;
+  why: string;
+  pillar?: boolean;
+  ideaId?: string;
+}
+
+export interface TopicClusterItem {
+  id: string;
+  name: string;
+  summary: string;
+  area: string;
+  pillarTitle: string;
+  pillarUrl: string;
+  members: ClusterMember[];
+  gaps: ClusterGap[];
+  linksChecked: number;
+}
+
+export interface ClusterState {
+  analyzedAt: string | null;
+  info: string;
+  running: boolean;
+  canAnalyze: boolean;
+  clusters: TopicClusterItem[];
 }

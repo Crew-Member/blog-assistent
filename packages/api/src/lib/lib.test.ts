@@ -698,3 +698,35 @@ describe("Auffindbarkeits-Check", () => {
     expect(readJsonLd("<p>kein JSON-LD</p>").types).toEqual([]);
   });
 });
+
+describe("buildClusterRows", () => {
+  it("verwirft ungültige Nummern und Doppelzuordnungen und streicht Lücken, die schon als Beitrag existieren", async () => {
+    const { buildClusterRows } = await import("../clusters.js");
+    const posts = [
+      { n: 1, title: "Probezeit Kündigung", url: "https://x.de/a/" },
+      { n: 2, title: "Probezeit verlängern", url: "https://x.de/b/" },
+      { n: 3, title: "Datenschutz Bewerbung", url: "https://x.de/c/" },
+    ];
+    const idea = (title: string) => ({ title, keyword: "k", angle: "a", why: "w" });
+    const rows = buildClusterRows(
+      {
+        clusters: [
+          { name: "Probezeit", summary: "s", area: "Arbeitsrecht", pillarPost: null, pillarSuggestion: idea("Probezeit: Rechte und Pflichten im Überblick"), members: [1, 2, 99], gaps: [idea("Probezeit verlängern"), idea("Probezeit und Urlaub")] },
+          { name: "Doppelt", summary: "s", area: "x", pillarPost: 1, pillarSuggestion: null, members: [1, 3], gaps: [] },
+        ],
+        unassigned: [],
+      },
+      posts,
+      new Map([["x.de/a", new Set(["x.de/b"])], ["x.de/b", new Set()]]),
+    );
+    expect(rows).toHaveLength(2);
+    expect(rows[0]!.members.map((m) => m.title).sort()).toEqual(["Probezeit Kündigung", "Probezeit verlängern"]);
+    expect(rows[0]!.pillarUrl).toBe("");
+    expect(rows[0]!.gaps.map((g) => g.title)).toEqual(["Probezeit: Rechte und Pflichten im Überblick", "Probezeit und Urlaub"]);
+    expect(rows[0]!.gaps[0]!.pillar).toBe(true);
+    expect(rows[0]!.members.find((m) => m.title === "Probezeit verlängern")!.linksIn).toBe(1);
+    // Beitrag 1 gehört schon zum ersten Cluster: Hauptseite des zweiten ist damit ungültig, nur Beitrag 3 bleibt
+    expect(rows[1]!.members.map((m) => m.title)).toEqual(["Datenschutz Bewerbung"]);
+    expect(rows[1]!.pillarUrl).toBe("");
+  });
+});

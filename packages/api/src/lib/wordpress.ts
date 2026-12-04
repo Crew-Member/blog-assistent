@@ -1,4 +1,5 @@
 import { stripHtml } from "./extract.js";
+import { urlKey } from "./html.js";
 import { assertPublicHttpUrl } from "./netguard.js";
 
 export interface WordPressPost {
@@ -163,6 +164,45 @@ export async function fetchAllSitePosts(baseUrl: string, maxPages = 10, fetcher:
     if (batch.length < 100) break;
   }
   return all;
+}
+
+/**
+ * Interne Verlinkung der veroeffentlichten Beitraege: je Beitragsadresse die Adressen der Seiten derselben Website, auf die der Beitrag verlinkt
+ * (aus dem ausgelieferten Beitragstext). Liest je 25 Beitraege, hoechstens maxPosts; bricht bei Fehlern still ab (leere bzw. kleinere Karte).
+ */
+export async function fetchLinkGraph(baseUrl: string, fetcher: Fetcher = fetch, maxPosts = 300): Promise<Map<string, Set<string>>> {
+  const graph = new Map<string, Set<string>>();
+  const origin = (await assertPublicHttpUrl(baseUrl)).origin.toLowerCase();
+  const host = (u: URL) => u.hostname.toLowerCase().replace(/^www\./, "");
+  for (let page = 1; page <= Math.ceil(maxPosts / 25); page++) {
+    const api = await restUrl(baseUrl, "/wp-json/wp/v2/posts");
+    api.searchParams.set("per_page", "25");
+    api.searchParams.set("page", String(page));
+    api.searchParams.set("_fields", "link,content");
+    let data: unknown;
+    try {
+      data = await getJson(api, fetcher);
+    } catch {
+      break;
+    }
+    if (!Array.isArray(data) || data.length === 0) break;
+    for (const post of data as { link?: unknown; content?: { rendered?: unknown } }[]) {
+      if (typeof post.link !== "string") continue;
+      const html = String(post.content?.rendered ?? "");
+      const targets = new Set<string>();
+      for (const m of html.matchAll(/<a\s[^>]*?href="([^"]+)"/gi)) {
+        try {
+          const u = new URL((m[1] ?? "").replace(/&amp;/g, "&"), post.link);
+          if (host(u) === host(new URL(origin))) targets.add(urlKey(u.toString().replace(/#.*$/, "")));
+        } catch {
+          /* ungueltige Adresse */
+        }
+      }
+      graph.set(urlKey(post.link), targets);
+    }
+    if (data.length < 25) break;
+  }
+  return graph;
 }
 
 /** Kategorien einer Website mit Anzahl veroeffentlichter Beitraege (oeffentliche REST-API), haeufigste zuerst. */

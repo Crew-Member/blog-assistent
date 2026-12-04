@@ -65,6 +65,20 @@ bullets([
     "Passt ein Thema nicht zu einer Rechts- oder Datenschutz-Website oder gibt es keinen belegbaren Anlass, liefert die gezielte Suche lieber wenige oder keine Vorschläge. Bei zeitlosen Themen steht in der Begründung ehrlich, dass es keinen aktuellen Anlass gibt.",
     "Je konkreter die Stichworte, desto treffender die Ergebnisse („Probezeit Kündigung Schriftform“ statt nur „Arbeitsrecht“).",
 ])
+h2("8.4 Themencluster: Themenfelder, Hauptseiten und Lücken")
+para("Unter den Themenideen gibt es die Karte <b>Themencluster</b>. Sie beantwortet: Welche Themenfelder deckt die Website ab, was fehlt, und ist die interne Verlinkung stimmig? Ein Klick auf <b>„Themencluster analysieren“</b> liest alle veröffentlichten Beiträge der Website (bis zu 200), bittet die KI um eine Gruppierung (eine Anfrage mit dem leichten Modell, wenige Cent) und liest die interne Verlinkung der Beiträge. Es wird nichts verändert und nichts geschrieben.")
+table(["Ergebnis je Cluster", "Bedeutung"], [
+    ["Beiträge im Cluster", "Die vorhandenen Beiträge, die zum Themenfeld gehören (z. B. „Urlaubsrecht“). Je Beitrag steht, ob er die Hauptseite verlinkt und wie viele Links er im Cluster erhält und setzt."],
+    ["Hauptseite", "Ein umfassender Überblicksbeitrag, auf den die Unterbeiträge verlinken sollten. Ist keiner vorhanden, steht „Hauptseite fehlt“ und die KI schlägt Titel und Suchbegriff für eine neue vor."],
+    ["Verlinkung", "„x von y Beiträgen verlinken die Hauptseite“ mit Liste der Beiträge ohne Link. Die Sätze dafür liefert „Überarbeiten“ → „Rückwärts-Verlinkung“ (Hauptseite als Zielbeitrag wählen)."],
+    ["Fehlende Themen", "Unterthemen, zu denen Leser wahrscheinlich Fragen haben und die sich von den vorhandenen Beiträgen unterscheiden. Mit <b>„Als Idee übernehmen“</b> landen sie in der Ideenliste (Kennzeichnung „Aus Themencluster“) und lassen sich von dort mit „Beitrag dazu erstellen“ schreiben."],
+], [4.2, 12.2])
+bullets([
+    "Ist eine Search-Console-Property hinterlegt, gewichtet die KI Lücken mit tatsächlich nachgefragten Suchbegriffen höher.",
+    "Ideen aus Clustern bleiben beim wöchentlichen Scout-Lauf erhalten, bis du sie bearbeitest oder ablehnst.",
+    "Eine neue Analyse ersetzt die vorherige Cluster-Ansicht; bereits übernommene Ideen bleiben in der Ideenliste.",
+])
+box("Grenzen", "Die Gruppierung ist ein Vorschlag der KI und kann danebenliegen; prüfe sie fachlich. Die Verlinkung wird aus dem ausgelieferten Text der Beiträge gelesen; bei Seitenbaukästen (Elementor) kann sie unvollständig sein. Wird sie nicht gelesen, steht das in der Zusammenfassung. Das Tool kennt kein Suchvolumen, nur Suchanfragen aus deiner Search Console.", "warn")
 page_break()
 
 # ---------------------------------------------------------------- 9

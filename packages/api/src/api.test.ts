@@ -249,6 +249,51 @@ describe.skipIf(!hasDb)("API + Pipeline (mit Postgres)", () => {
     expect((await app.inject({ method: "POST", url: "/api/sites/gibtsnicht/visibility", headers: { cookie } })).statusCode).toBe(404);
   });
 
+  it("Themencluster: ordnet Beitraege zu, misst die Verlinkung auf die Hauptseite und uebernimmt Luecken als Idee", async () => {
+    const base = "https://93.184.216.34";
+    const posts = [
+      { id: 1, title: "Urlaubsrecht im Überblick", link: `${base}/urlaub/`, html: `<p>Siehe <a href="${base}/urlaub-verfall/">Verfall</a></p>` },
+      { id: 2, title: "Urlaubsverfall bei Krankheit", link: `${base}/urlaub-verfall/`, html: `<p>Mehr im <a href="/urlaub/#x">Überblick</a> und <a href="https://fremd.example/">extern</a></p>` },
+      { id: 3, title: "Resturlaub übertragen", link: `${base}/resturlaub/`, html: "<p>kein Link</p>" },
+    ];
+    wpFetcher = (async (url: string | URL | Request) => {
+      const u = new URL(String(url));
+      if (u.pathname.endsWith("/wp-json/wp/v2/posts")) {
+        const withContent = (u.searchParams.get("_fields") ?? "").includes("content");
+        return new Response(JSON.stringify(posts.map((p) => (withContent ? { link: p.link, content: { rendered: p.html } } : { id: p.id, title: { rendered: p.title }, link: p.link, date: "2026-01-01T00:00:00", excerpt: { rendered: "" } }))));
+      }
+      return new Response("[]");
+    }) as typeof fetch;
+    await setup(new FakeAiService());
+    const siteId = (await app.inject({ method: "POST", url: "/api/sites", headers: { cookie }, payload: { name: "Cluster", baseUrl: base } })).json().id as string;
+    const get = async () => (await app.inject({ method: "GET", url: `/api/sites/${siteId}/clusters`, headers: { cookie } })).json();
+    expect((await get()).clusters).toEqual([]);
+
+    const run = await app.inject({ method: "POST", url: `/api/sites/${siteId}/clusters/analyze`, headers: { cookie } });
+    expect(run.statusCode).toBe(200);
+    const state = run.json();
+    expect(state.info).toContain("3 Beiträge ausgewertet, 1 Themencluster");
+    const cluster = state.clusters[0];
+    expect(cluster.pillarUrl).toBe(`${base}/urlaub/`);
+    expect(cluster.members[0].title).toBe("Urlaubsrecht im Überblick");
+    expect(cluster.members).toHaveLength(3);
+    const verfall = cluster.members.find((m: { title: string }) => m.title.startsWith("Urlaubsverfall"));
+    const rest = cluster.members.find((m: { title: string }) => m.title.startsWith("Resturlaub"));
+    expect(verfall.linksToPillar).toBe(true);
+    expect(rest.linksToPillar).toBe(false);
+    expect(cluster.linksChecked).toBe(3);
+
+    // Luecke als Idee uebernehmen; zweites Mal abgelehnt
+    const idea = await app.inject({ method: "POST", url: `/api/clusters/${cluster.id}/gaps/0/idea`, headers: { cookie } });
+    expect(idea.statusCode).toBe(201);
+    expect(idea.json()).toMatchObject({ origin: "cluster", title: "Platzhalter-Unterthema" });
+    expect((await app.inject({ method: "POST", url: `/api/clusters/${cluster.id}/gaps/0/idea`, headers: { cookie } })).statusCode).toBe(409);
+    expect((await get()).clusters[0].gaps[0].ideaId).toBe(idea.json().id);
+    const scout = (await app.inject({ method: "GET", url: `/api/sites/${siteId}/scout`, headers: { cookie } })).json();
+    expect(scout.ideas.map((i: { origin: string }) => i.origin)).toContain("cluster");
+    expect((await app.inject({ method: "POST", url: "/api/sites/gibtsnicht/clusters/analyze", headers: { cookie } })).statusCode).toBe(404);
+  });
+
   it("uebergibt PDF als Base64 und Mails als Text an die KI", async () => {
     const seen: { kind: string; hasBase64: boolean; text?: string }[] = [];
     await setup(

@@ -71,6 +71,17 @@ export const SCOUT_JUDGE_SYSTEM = `Du waehlst aus den Recherchenotizen die beste
 - angle: ein Satz, welchen Nutzen der Beitrag fuer den Leser haben soll (Was bedeutet es, was ist zu tun?).
 - demandNote: Beleg aus den Search-Console-Daten, falls ein Begriff der Idee dort vorkommt (Begriff, Einblendungen, Trend, Position - genau so wie geliefert); sonst leer. Erfinde keine Zahlen. Ideen mit Beleg aus den Suchdaten und aktuellem Anlass haben Vorrang; aber nimm auch aktuelle Themen ohne Suchdaten auf, denn neue Ereignisse tauchen dort oft noch nicht auf.\n- sources: nur Quellen aus den Notizen/gefundenen Quellen.\nErfinde nichts.`;
 
+export const CLUSTER_SYSTEM = `Du bist SEO-Redakteur fuer eine Rechts- und Datenschutz-Website und baust Themencluster (Pillar-Cluster-Struktur).
+Du bekommst das Portfolio der Website (Rechtsgebiete und Schwerpunkte) und eine nummerierte Liste ALLER vorhandenen Beitraege (Nummer, Titel, Auszug). Optional kommen Suchanfragen der Website aus der Google Search Console.
+Aufgabe:
+- Bilde 3 bis 8 Themencluster: Ein Cluster ist ein zusammenhaengendes Themenfeld, in dem Leser mehrere Fragen haben (z. B. "Urlaubsrecht", "Bussgelder nach der DSGVO"). Orientiere dich am Portfolio und an den tatsaechlich vorhandenen Beitraegen; erfinde keine Themenfelder ohne Bezug zur Website.
+- members: die Nummern der vorhandenen Beitraege, die zum Cluster gehoeren. Jeder Beitrag gehoert hoechstens zu einem Cluster. Beitraege, die in keines passen, kommen in unassigned. Verwende nur Nummern aus der Liste.
+- Hauptseite (Pillar): Ein umfassender Ueberblicksbeitrag zum Themenfeld, auf den die Unterbeitraege verlinken. Gibt es unter den members einen Beitrag, der als Ueberblick taugt (breit, nicht auf einen Einzelfall begrenzt), setze pillarPost auf dessen Nummer und pillarSuggestion auf null. Gibt es keinen, setze pillarPost auf null und schlage in pillarSuggestion einen Titel (Arbeitstitel, sachlich), das Suchwort, den Nutzen fuer den Leser (angle) und die Begruendung (why) vor.
+- gaps: 2 bis 5 fehlende Unterthemen je Cluster, zu denen Leser der Zielgruppe wahrscheinlich Fragen haben und die zum Cluster passen. Jedes Thema muss sich von den vorhandenen Beitraegen klar unterscheiden (pruefe die Titel!) und darf keiner Aussage ueber den Inhalt eines Beitrags widersprechen. title: Arbeitstitel; keyword: Suchbegriff, wie die Zielgruppe ihn eintippen wuerde; angle: ein Satz zum Nutzen fuer den Leser; why: ein Satz, warum die Luecke relevant ist (bei vorliegenden Suchanfragen nenne die passende Anfrage woertlich).
+- Liegen Suchanfragen vor, gewichte Luecken mit nachgefragten Begriffen hoeher. Behaupte kein Suchvolumen, das nicht in den Daten steht.
+- summary: ein Satz, was das Cluster abdeckt. area: das passende Rechtsgebiet bzw. die Kategorie.
+- Antworte auf Deutsch.`;
+
 export const BACKLINK_SYSTEM = `Du suchst fuer einen neuen Fachbeitrag (Zielbeitrag) passende Stellen in aelteren Beitraegen derselben Website, an denen ein interner Link auf den Zielbeitrag sinnvoll ist.
 Regeln:
 - Schlage nur Beitraege vor, in denen der Zielbeitrag den Leser inhaltlich wirklich weiterbringt (vertiefende Frage, neue Entwicklung, naechster Schritt). Bewerte relevance von 0 bis 10; nur Vorschlaege mit mindestens 6 liefern. Lieber weniger als erzwungene Links.

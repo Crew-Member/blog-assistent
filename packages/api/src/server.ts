@@ -22,6 +22,7 @@ import { parseClosingTargets, resolveClosing, siteClosing, targetFor } from "./l
 import { escapeHtml } from "./lib/html.js";
 import { urlsIn } from "./lib/sources.js";
 import { checkSiteVisibility } from "./lib/visibility.js";
+import { analyzeClusters, type ClusterGap } from "./clusters.js";
 import { autoLinkNorms } from "./lib/norms.js";
 import type { SearchConsole } from "./lib/gsc.js";
 import { keywordInText, seoChecks } from "./lib/seo.js";
@@ -753,6 +754,61 @@ export function buildServer({ config, prisma, storage, ai, images, fetcher, sear
     const site = await prisma.site.findUnique({ where: { id: request.params.id }, select: { id: true } });
     if (!site) return reply.code(404).send({ error: "Website nicht gefunden" });
     const idea = await prisma.topicIdea.create({ data: { siteId: site.id, origin: "own", ...body.data, whyNow: "Eigener Vorschlag" } });
+    return reply.code(201).send(idea);
+  });
+
+  // --- Themencluster ---------------------------------------------------------
+  const clusterState = async (siteId: string) => {
+    const site = await prisma.site.findUnique({ where: { id: siteId }, select: { clusterAnalyzedAt: true, clusterInfo: true, baseUrl: true, portfolio: true } });
+    if (!site) return undefined;
+    const clusters = await prisma.topicCluster.findMany({ where: { siteId }, orderBy: { position: "asc" } });
+    return { analyzedAt: site.clusterAnalyzedAt, info: site.clusterInfo, running: clusterRuns.has(siteId), canAnalyze: Boolean(site.baseUrl.trim() || site.portfolio.trim()), clusters };
+  };
+  const clusterRuns = new Set<string>();
+
+  app.get<{ Params: { id: string } }>("/api/sites/:id/clusters", async (request, reply) => {
+    const state = await clusterState(request.params.id);
+    return state ?? reply.code(404).send({ error: "Website nicht gefunden" });
+  });
+
+  app.post<{ Params: { id: string } }>("/api/sites/:id/clusters/analyze", async (request, reply) => {
+    const site = await prisma.site.findUnique({ where: { id: request.params.id }, select: { id: true } });
+    if (!site) return reply.code(404).send({ error: "Website nicht gefunden" });
+    if (clusterRuns.has(site.id)) return reply.code(409).send({ error: "Die Analyse läuft bereits." });
+    clusterRuns.add(site.id);
+    try {
+      await analyzeClusters({ prisma, ai, storage, fetcher, searchConsole } as never, site.id);
+    } catch (error) {
+      return reply.code(502).send({ error: `Die Analyse ist fehlgeschlagen: ${error instanceof Error ? error.message : String(error)}` });
+    } finally {
+      clusterRuns.delete(site.id);
+    }
+    return clusterState(site.id);
+  });
+
+  // Uebernimmt ein fehlendes Unterthema (oder die fehlende Hauptseite) eines Clusters als Themenidee.
+  app.post<{ Params: { id: string; index: string } }>("/api/clusters/:id/gaps/:index/idea", async (request, reply) => {
+    const cluster = await prisma.topicCluster.findUnique({ where: { id: request.params.id } });
+    if (!cluster) return reply.code(404).send({ error: "Themencluster nicht gefunden" });
+    const gaps = (Array.isArray(cluster.gaps) ? cluster.gaps : []) as unknown as ClusterGap[];
+    const index = Number(request.params.index);
+    const gap = Number.isInteger(index) ? gaps[index] : undefined;
+    if (!gap) return reply.code(404).send({ error: "Thema nicht gefunden" });
+    if (gap.ideaId) return reply.code(409).send({ error: "Dieses Thema ist schon als Idee gemerkt." });
+    const idea = await prisma.topicIdea.create({
+      data: {
+        siteId: cluster.siteId,
+        origin: "cluster",
+        title: gap.title.slice(0, 200),
+        keyword: gap.keyword.slice(0, 120),
+        area: (cluster.area || cluster.name).slice(0, 80),
+        urgency: "medium",
+        whyNow: `${gap.pillar ? "Hauptseite" : "Unterthema"} im Themencluster „${cluster.name}“${gap.why ? `: ${gap.why}` : ""}`.slice(0, 600),
+        angle: gap.angle.slice(0, 500),
+      },
+    });
+    const updated = gaps.map((g, i) => (i === index ? { ...g, ideaId: idea.id } : g));
+    await prisma.topicCluster.update({ where: { id: cluster.id }, data: { gaps: updated as never } });
     return reply.code(201).send(idea);
   });
 

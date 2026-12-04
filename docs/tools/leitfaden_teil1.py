@@ -34,7 +34,7 @@ shot("home.png", 14.4, "Abb. 1: Startseite – Unterlagen hochladen, Beiträge u
 table(["Menüpunkt", "Wofür"], [
     ["Uploads &amp; Beiträge", "Startseite: Unterlagen hochladen, Liste der Beiträge und Uploads (einklappbar)."],
     ["Überarbeiten", "Bestehende Beiträge aktualisieren, SEO-Potenziale, Rückwärts-Verlinkung, Aktualisierungsradar."],
-    ["Themenideen", "Themen-Scout: aktuell gefragte Themen aus deinem Portfolio; eigene Themen oder Stichworte vorgeben (gezielte Suche) oder als Idee merken."],
+    ["Themenideen", "Themen-Scout: aktuell gefragte Themen aus deinem Portfolio; eigene Themen oder Stichworte vorgeben (gezielte Suche) oder als Idee merken; Themencluster mit Hauptseiten, Verlinkung und fehlenden Unterthemen."],
     ["Bildstudio", "Beliebige Fotos im Bildstil einer Website umgestalten."],
     ["Kosten", "Übersicht der KI-Kosten je Schritt, Website und Beitrag."],
     ["Websites", "Einstellungen je Website: Stil, Schlussabsatz, Bilder, WordPress, Search Console."],

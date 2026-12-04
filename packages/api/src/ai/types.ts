@@ -135,6 +135,25 @@ export type BacklinkResult = z.infer<typeof backlinkResultSchema>;
 
 export type ScoutResult = z.infer<typeof scoutResultSchema>;
 
+const clusterIdea = z.object({ title: z.string(), keyword: z.string(), angle: z.string(), why: z.string() });
+export const clusterResultSchema = z.object({
+  clusters: z.array(
+    z.object({
+      name: z.string(),
+      summary: z.string(),
+      area: z.string(),
+      /** Nummer des vorhandenen Beitrags, der als Hauptseite taugt (oder null) */
+      pillarPost: z.number().int().nullable(),
+      /** Vorschlag fuer eine fehlende Hauptseite (wenn pillarPost null ist) */
+      pillarSuggestion: clusterIdea.nullable(),
+      members: z.array(z.number().int()),
+      gaps: z.array(clusterIdea),
+    }),
+  ),
+  unassigned: z.array(z.number().int()),
+});
+export type ClusterResult = z.infer<typeof clusterResultSchema>;
+
 export const titleSuggestionsSchema = z.object({ titles: z.array(z.object({ title: z.string().min(1), note: z.string() })).min(1).max(8) });
 export type TitleSuggestions = z.infer<typeof titleSuggestionsSchema>;
 
@@ -225,6 +244,8 @@ export interface AiService {
   /** Prueft per Websuche, ob ein veroeffentlichter Beitrag noch aktuell ist (neue Rechtsprechung, Gesetzesaenderungen, ...). */
   /** Schlaegt vor, wo in aelteren Beitraegen ein Link auf den Zielbeitrag passt (je Beitrag hoechstens ein Satz). */
   suggestBacklinks(input: { site: SiteProfile; target: { title: string; url: string; text: string }; candidates: { title: string; url: string; text: string }[] }): Promise<BacklinkResult>;
+  /** Ordnet vorhandene Beitraege Themenclustern zu, benennt Hauptseiten und fehlende Unterthemen. */
+  clusterTopics(input: { site: SiteProfile; portfolio: string; posts: { n: number; title: string; excerpt: string }[]; demand?: string }): Promise<ClusterResult>;
   scoutTopics(input: { site: SiteProfile; portfolio: string; existingTitles: string[]; rejectedTitles: string[]; today: string; demand?: string; focus?: string }): Promise<ScoutResult>;
   checkFreshness(input: { site: SiteProfile; post: { title: string; url: string; publishedAt: string; text: string } }): Promise<FreshnessResult>;
   /** Alternative Titel (hoechstens 65 Zeichen) fuer einen fertigen Beitrag. */

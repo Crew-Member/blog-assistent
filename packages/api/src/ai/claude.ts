@@ -2,7 +2,7 @@ import { z } from "zod";
 import Anthropic from "@anthropic-ai/sdk";
 import { recordUsage } from "../lib/usage.js";
 import { castPeople } from "../lib/casting.js";
-import { COMPETITOR_SEARCH_SYSTEM, COMPETITION_SYSTEM, competitionBlock, RADAR_JUDGE_SYSTEM, RADAR_SEARCH_SYSTEM, SCOUT_FOCUS_NOTE, SCOUT_JUDGE_SYSTEM, SCOUT_SEARCH_SYSTEM, BACKLINK_SYSTEM, TITLES_SYSTEM, REFINE_SYSTEM, internalLinksBlock, REVISE_SYSTEM, relatedPostsBlock, revisionBlock, structureBlock, ANALYZE_SYSTEM, CATEGORY_SYSTEM, DRAFT_SYSTEM, IMAGE_PLAN_SYSTEM, FACTCHECK_SYSTEM, RESEARCH_SYSTEM, STYLE_SYSTEM, siteBlock, styleSamplesBlock, topicBlock } from "./prompts.js";
+import { COMPETITOR_SEARCH_SYSTEM, COMPETITION_SYSTEM, competitionBlock, RADAR_JUDGE_SYSTEM, RADAR_SEARCH_SYSTEM, CLUSTER_SYSTEM, SCOUT_FOCUS_NOTE, SCOUT_JUDGE_SYSTEM, SCOUT_SEARCH_SYSTEM, BACKLINK_SYSTEM, TITLES_SYSTEM, REFINE_SYSTEM, internalLinksBlock, REVISE_SYSTEM, relatedPostsBlock, revisionBlock, structureBlock, ANALYZE_SYSTEM, CATEGORY_SYSTEM, DRAFT_SYSTEM, IMAGE_PLAN_SYSTEM, FACTCHECK_SYSTEM, RESEARCH_SYSTEM, STYLE_SYSTEM, siteBlock, styleSamplesBlock, topicBlock } from "./prompts.js";
 import {
   analyzeResultSchema,
   categorySuggestionSchema,
@@ -26,6 +26,8 @@ import {
   type ImagePlan,
   type FreshnessResult,
   type ScoutResult,
+  type ClusterResult,
+  clusterResultSchema,
   type BacklinkResult,
   type CompetitionInsights,
   type CompetitorPage,
@@ -61,7 +63,7 @@ export interface ClaudeOptions {
 }
 
 /** Schritte, die ohne Qualitaetsverlust mit einem kleineren Modell und weniger Denktiefe laufen koennen. */
-const LIGHT_STEPS = new Set(["competition_search", "competition", "titles", "categories", "style", "radar_search", "radar", "scout_search", "scout", "backlinks"]);
+const LIGHT_STEPS = new Set(["competition_search", "competition", "titles", "categories", "style", "radar_search", "radar", "scout_search", "scout", "backlinks", "clusters"]);
 
 const MAX_CONTINUATIONS = 5;
 
@@ -159,6 +161,39 @@ const BACKLINK_SCHEMA = {
     },
   },
   required: ["suggestions"],
+  additionalProperties: false,
+} as const;
+
+const CLUSTER_IDEA_SCHEMA = {
+  type: "object",
+  properties: { title: { type: "string" }, keyword: { type: "string" }, angle: { type: "string" }, why: { type: "string" } },
+  required: ["title", "keyword", "angle", "why"],
+  additionalProperties: false,
+} as const;
+
+const CLUSTER_SCHEMA = {
+  type: "object",
+  properties: {
+    clusters: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          name: { type: "string" },
+          summary: { type: "string" },
+          area: { type: "string" },
+          pillarPost: { anyOf: [{ type: "integer" }, { type: "null" }] },
+          pillarSuggestion: { anyOf: [CLUSTER_IDEA_SCHEMA, { type: "null" }] },
+          members: { type: "array", items: { type: "integer" } },
+          gaps: { type: "array", items: CLUSTER_IDEA_SCHEMA },
+        },
+        required: ["name", "summary", "area", "pillarPost", "pillarSuggestion", "members", "gaps"],
+        additionalProperties: false,
+      },
+    },
+    unassigned: { type: "array", items: { type: "integer" } },
+  },
+  required: ["clusters", "unassigned"],
   additionalProperties: false,
 } as const;
 
@@ -306,7 +341,7 @@ function stepOf(system: string): string {
   const table: [string, string][] = [
     [ANALYZE_SYSTEM, "analyze"], [RESEARCH_SYSTEM, "research"], [COMPETITOR_SEARCH_SYSTEM, "competition_search"], [COMPETITION_SYSTEM, "competition"],
     [DRAFT_SYSTEM, "draft"], [REVISE_SYSTEM, "draft"], [FACTCHECK_SYSTEM, "factcheck"], [REFINE_SYSTEM, "refine"], [TITLES_SYSTEM, "titles"],
-    [IMAGE_PLAN_SYSTEM, "image_plan"], [CATEGORY_SYSTEM, "categories"], [STYLE_SYSTEM, "style"], [RADAR_SEARCH_SYSTEM, "radar_search"], [RADAR_JUDGE_SYSTEM, "radar"], [SCOUT_SEARCH_SYSTEM, "scout_search"], [SCOUT_JUDGE_SYSTEM, "scout"], [BACKLINK_SYSTEM, "backlinks"],
+    [IMAGE_PLAN_SYSTEM, "image_plan"], [CATEGORY_SYSTEM, "categories"], [STYLE_SYSTEM, "style"], [RADAR_SEARCH_SYSTEM, "radar_search"], [RADAR_JUDGE_SYSTEM, "radar"], [SCOUT_SEARCH_SYSTEM, "scout_search"], [SCOUT_JUDGE_SYSTEM, "scout"], [BACKLINK_SYSTEM, "backlinks"], [CLUSTER_SYSTEM, "clusters"],
   ];
   return table.find(([prompt]) => system.startsWith(prompt))?.[1] ?? "other";
 }
@@ -498,6 +533,25 @@ export class ClaudeAiService implements AiService {
       },
     ];
     return this.structured(judgeSystem, content, SCOUT_SCHEMA, (v) => scoutResultSchema.parse(v));
+  }
+
+  async clusterTopics(input: { site: SiteProfile; portfolio: string; posts: { n: number; title: string; excerpt: string }[]; demand?: string }): Promise<ClusterResult> {
+    const list = input.posts.map((p) => `${p.n}. ${p.title}${p.excerpt ? ` | ${p.excerpt.slice(0, 140)}` : ""}`).join("\n") || "(noch keine Beitraege)";
+    const content: Anthropic.ContentBlockParam[] = [
+      {
+        type: "text",
+        text: [
+          siteBlock(input.site),
+          `Portfolio der Website:\n${input.portfolio || "(nicht hinterlegt)"}`,
+          input.demand ? `Suchanfragen der Website (Google Search Console):\n${input.demand}` : "",
+          `Vorhandene Beitraege (Nummer. Titel | Auszug):\n${list}`,
+          "Bilde jetzt die Themencluster.",
+        ]
+          .filter(Boolean)
+          .join("\n\n"),
+      },
+    ];
+    return this.structured(CLUSTER_SYSTEM, content, CLUSTER_SCHEMA, (v) => clusterResultSchema.parse(v));
   }
 
   async checkFreshness(input: { site: SiteProfile; post: { title: string; url: string; publishedAt: string; text: string } }): Promise<FreshnessResult> {

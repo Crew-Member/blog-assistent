@@ -1,4 +1,4 @@
-import type { CompetitionInsights, CompetitorPage, FreshnessResult, ScoutResult, BacklinkResult, TitleSuggestions, RefineResult, DraftInput, AiDocument, CategoryOption, CategorySuggestion, ImagePlan, AiService, DraftResult, FactCheckResult, ResearchResult, SiteProfile, StyleDerivation, StyleSampleInput, TopicProposal } from "./types.js";
+import type { ClusterResult, CompetitionInsights, CompetitorPage, FreshnessResult, ScoutResult, BacklinkResult, TitleSuggestions, RefineResult, DraftInput, AiDocument, CategoryOption, CategorySuggestion, ImagePlan, AiService, DraftResult, FactCheckResult, ResearchResult, SiteProfile, StyleDerivation, StyleSampleInput, TopicProposal } from "./types.js";
 
 /** Platzhalter-Implementierung ohne API-Aufrufe - fuer Tests und zum Ausprobieren der Oberflaeche. */
 export class FakeAiService implements AiService {
@@ -55,6 +55,24 @@ export class FakeAiService implements AiService {
 
   async suggestBacklinks(): Promise<BacklinkResult> {
     return { suggestions: [] };
+  }
+
+  async clusterTopics(input: { posts: { n: number; title: string }[] }): Promise<ClusterResult> {
+    const first = input.posts[0];
+    return {
+      clusters: [
+        {
+          name: "Platzhalter-Cluster",
+          summary: "Platzhalter (AI_PROVIDER=fake).",
+          area: "Datenschutzrecht",
+          pillarPost: first ? first.n : null,
+          pillarSuggestion: first ? null : { title: "Platzhalter-Hauptseite", keyword: "platzhalter hauptseite", angle: "Überblick", why: "Platzhalter" },
+          members: input.posts.map((p) => p.n),
+          gaps: [{ title: "Platzhalter-Unterthema", keyword: "platzhalter unterthema", angle: "Nutzen für Leser", why: "Platzhalter" }],
+        },
+      ],
+      unassigned: [],
+    };
   }
 
   async scoutTopics(input: { portfolio: string; focus?: string }): Promise<ScoutResult> {
