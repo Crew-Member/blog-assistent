@@ -639,6 +639,17 @@ describe("Fragen aus der Search Console", () => {
     expect(formatQuestionQueries(hits.slice(0, 1))).toBe('- "darf der arbeitgeber homeoffice verbieten" (90 Einblendungen, Position 8,1)');
     expect(questionQueries(rows, "")).toEqual([]);
   });
+
+  it("verwirft Fragen, die nur ein allgemeines Rechtswort teilen (Urlaubsverfall vs. Streaming-Abo)", async () => {
+    const { questionQueries } = await import("./gsc.js");
+    const unrelated = [
+      { query: "welche rechte habe ich bei preiserhöhungen von streaming-abos?", clicks: 0, impressions: 9, position: 8 },
+      { query: "verfällt urlaub bei langzeiterkrankung nach 15 monaten?", clicks: 1, impressions: 12, position: 7 },
+      { query: "welche rechte habe ich bei kündigung?", clicks: 0, impressions: 30, position: 11 },
+    ];
+    const hits = questionQueries(unrelated, "Urlaubsverfall bei Langzeiterkrankung Urlaub Rechte Pflichten Arbeitgeber");
+    expect(hits.map((r) => r.query)).toEqual(["verfällt urlaub bei langzeiterkrankung nach 15 monaten?"]);
+  });
 });
 
 describe("Auffindbarkeits-Check", () => {

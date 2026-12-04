@@ -295,6 +295,9 @@ const QUESTION_STARTS = new Set([
 ]);
 const STOP_STEMS = new Set(["wird", "werden", "sind", "gibt", "muss", "müsse", "kann", "könne", "darf", "dürfe", "wann", "welc", "einer", "eine", "einen", "nicht", "oder", "auch", "wenn", "dass", "durc", "gegen", "nach", "über", "unter", "arbei"]);
 
+/** Allgemeine Wörter, die in fast jedem Rechtsthema vorkommen: Ein Treffer allein darauf macht eine Frage nicht themenbezogen. */
+const GENERIC_STEMS = new Set(["recht", "pflic", "anspr", "geset", "regel", "frage", "fall", "arbei", "rechte", "beitr", "mitte", "welch", "habe", "mein", "meine", "hilfe", "tipps", "muste", "vorla", "bei", "zeit", "lange", "mögli", "erlau", "verbo", "gilt", "unter", "firma", "unter", "daten", "schut", "kosten"]);
+
 const stemsOf = (text: string): string[] =>
   [...new Set(text.toLowerCase().split(/[^a-zäöüß0-9]+/).filter((w) => w.length >= 4).map((w) => w.slice(0, 5)).filter((s) => !STOP_STEMS.has(s)))];
 
@@ -311,10 +314,11 @@ export function isQuestionQuery(query: string): boolean {
  * Grundlage fuer Fragenabschnitt und Zwischenueberschriften: So fragen Nutzer tatsaechlich.
  */
 export function questionQueries(rows: GscRow[], topicText: string, max = 8): GscRow[] {
-  const topic = stemsOf(topicText);
+  // Nur eigenständige Themenwörter zählen (Titel, Stichwörter); allgemeine Rechtsbegriffe allein genügen nicht.
+  const topic = stemsOf(topicText).filter((s) => !GENERIC_STEMS.has(s));
   if (topic.length === 0) return [];
   return rows
-    .filter((r) => r.impressions >= 3 && isQuestionQuery(r.query))
+    .filter((r) => r.impressions >= 5 && isQuestionQuery(r.query))
     .filter((r) => stemsOf(r.query).some((s) => topic.includes(s)))
     .sort((a, b) => b.impressions - a.impressions)
     .slice(0, max);

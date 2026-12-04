@@ -384,7 +384,7 @@ async function generatePostRun(deps: PipelineDeps, postId: string): Promise<void
     if (post.site.gscProperty && deps.searchConsole?.configured()) {
       try {
         const rows = await deps.searchConsole.queries(post.site.gscProperty, ...demandPeriods().current);
-        questionRows = questionQueries(rows, [topic.title, topic.angle, ...topic.keywords, revision?.title ?? ""].join(" "));
+        questionRows = questionQueries(rows, [topic.title, ...topic.keywords, revision?.title ?? ""].join(" "));
       } catch {
         questionRows = [];
       }
