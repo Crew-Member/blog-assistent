@@ -159,6 +159,16 @@ Der Reiter „Text“ bearbeitet den Beitrag direkt in der Ansicht (`contentEdit
 
 `GET /api/sites/:id/ideas/similar` (optional `?refresh=1`) vergleicht die offenen Ideen mit den veröffentlichten Beiträgen der Website (bis 300, 15 Minuten im Speicher gehalten): Anteil der eigenständigen Themenwörter (Wortstämme, ohne allgemeine Rechtswörter) der Idee in Titel bzw. Auszug eines Beitrags; ab 0,5 „ähnlich“, ab 0,75 „sehr ähnlich“ (bei drei oder mehr Themenwörtern müssen mindestens zwei übereinstimmen). Die Ideenliste zeigt die Treffer mit Link, bei „sehr ähnlich“ fragt „Beitrag dazu erstellen“ nach. Kein KI-Aufruf, keine Kosten.
 
+### Faktencheck nur für geänderte Stellen
+
+Bei Überarbeitungen vergleicht das Tool die obersten Blöcke (p, Überschriften, Listen, Zitate, Tabellen) des neuen Entwurfs mit dem veröffentlichten Original (`lib/checkscope.ts`): Ein Abschnitt gilt als unverändert, wenn sein Text im Original vorkommt oder einem Originalabschnitt fast gleicht (Wortüberdeckung ab 0,9) und dieselben Zahlen/Daten/Aktenzeichen enthält. Nur die übrigen gehen, mit Markern `<!--bN-->`, an den Faktenprüfer; seine korrigierten Abschnitte werden zurückgemischt (fehlende oder vertauschte Marker → voller Faktencheck). Die Fundstellenprüfung im Code zählt Treffer im Originaltext als Beleg. Ohne Änderungen entfällt der KI-Aufruf. Bei mehr als 60 % geänderten Zeichen, weniger als 4 Blöcken oder `fullCheck: true` (Haken „Faktencheck für den ganzen Text“ beim Start der Überarbeitung) wird alles geprüft. `StoredFactCheck.scope` hält fest, wie viele Abschnitte geprüft wurden. Neue Beiträge werden immer ganz geprüft. Die Ersparnis liegt bei Ausgabe und Beitragstext; Recherchenotizen und Unterlagen gehen weiterhin vollständig mit.
+
+### Vorgemerkt (noch nicht gebaut)
+
+- **Teasertexte für LinkedIn und Newsletter** zu jedem Beitrag (kurz, sachlich, im Ton der Website, mit Link, ohne neue Aussagen). Wird nur gebaut, wenn mindestens ein Kanal tatsächlich bespielt wird (Entscheidung offen).
+- **Ergebnisse je Beitrag:** Einblendungen, Klicks und Position vier bis acht Wochen nach Veröffentlichung, Markierung von Beiträgen, die nachlegen sollen (sobald genug neue Beiträge online sind).
+- **Nachträgliches Umschalten „KI-generiert“** für hochgeladene Beitragsbilder in der Oberfläche.
+
 ### Normlinks (DSGVO, BDSG)
 
 Beim Erstellen und bei der KI-Nachschärfung verlinkt das Tool Verweise wie „Art. 6 Abs. 1 lit. f DSGVO“ oder „§ 26 BDSG“ automatisch auf dsgvo-online.net (`/dsgvo/art-6-dsgvo/`, `/bdsg/26-bdsg/`). Es wird nur die erste Fundstelle je Norm verlinkt, nicht in Überschriften; vorhandene Links, die nur aus einer solchen Norm bestehen, werden auf dsgvo-online.net umgestellt. Normlinks zählen nicht gegen die Obergrenze externer Links. Bereits gespeicherte Beiträge bleiben unverändert.

@@ -536,6 +536,61 @@ describe.skipIf(!hasDb)("API + Pipeline (mit Postgres)", () => {
     expect(blocked.json().error).toContain("intern");
   });
 
+  it("Ueberarbeitung: Faktencheck nur fuer geaenderte Abschnitte, ganzer Text auf Wunsch, ohne Aenderung kein Aufruf", async () => {
+    const paras = ["Der erste Absatz erklaert den Hintergrund ausfuehrlich.", "Der zweite Absatz nennt die Frist von 15 Monaten.", "Der dritte Absatz beschreibt die Hinweispflicht des Arbeitgebers.", "Der vierte Absatz gibt Handlungsempfehlungen fuer Unternehmen.", "Der fuenfte Absatz fasst alles zusammen."];
+    const original = paras.map((t) => `<p>${t}</p>`).join("");
+    wpFetcher = (async (url: string) => {
+      const u = new URL(url);
+      if (u.pathname === "/wp-json/wp/v2/posts/7") return new Response(JSON.stringify({ id: 7, title: { rendered: "Alter Beitrag" }, link: "https://93.184.216.34/alt/", date: "2024-01-01T00:00:00", excerpt: { rendered: "" }, content: { rendered: original } }));
+      return new Response("[]");
+    }) as typeof fetch;
+    let draftHtml = "";
+    const checks: { html: string; scope?: unknown }[] = [];
+    const fake = new FakeAiService();
+    await setup(fakeWith({
+      research: fake.research.bind(fake),
+      draft: async (input) => ({ ...(await fake.draft(input)), contentHtml: draftHtml }),
+      factCheck: async (input) => {
+        checks.push({ html: input.draft.contentHtml, scope: input.scope });
+        // Die KI korrigiert den (einzigen) gezeigten Abschnitt: falsche Zahl entfernen
+        const fixed = input.scope ? input.draft.contentHtml.replace("Frist von 30 Monaten", "Frist") : input.draft.contentHtml;
+        return { summary: "Ein Abschnitt korrigiert.", issues: input.scope ? [{ claim: "30 Monate", problem: "unsupported", evidence: "nicht belegt", action: "removed" }] : [], revisedHtml: fixed };
+      },
+    }));
+    const siteId = (await app.inject({ method: "POST", url: "/api/sites", headers: { cookie }, payload: { name: "S", baseUrl: "https://93.184.216.34" } })).json().id as string;
+    const revise = async (payload: object = {}) => {
+      const rev = (await app.inject({ method: "POST", url: `/api/sites/${siteId}/revisions`, headers: { cookie }, payload: { wpPostId: 7, ...payload } })).json();
+      await worker.tick();
+      return (await app.inject({ method: "GET", url: `/api/posts/${rev.id}`, headers: { cookie } })).json();
+    };
+
+    // 1) Ein Abschnitt geaendert: nur dieser wird geprueft, Korrektur fliesst zurueck, Rest bleibt
+    draftHtml = original.replace("Frist von 15 Monaten", "Frist von 30 Monaten");
+    const post = await revise();
+    expect(checks).toHaveLength(1);
+    expect(checks[0]!.scope).toMatchObject({ changedOnly: true, changed: 1, total: 5 });
+    expect(checks[0]!.html).toContain("<!--b1-->");
+    expect(checks[0]!.html).not.toContain("erste Absatz");
+    expect(post.contentHtml).toContain("Der zweite Absatz nennt die Frist.");
+    expect(post.contentHtml).not.toContain("30 Monaten");
+    expect(post.contentHtml).toContain("Der erste Absatz erklaert den Hintergrund ausfuehrlich.");
+    expect(post.factCheck.scope).toEqual({ mode: "changed", changed: 1, total: 5 });
+    expect(post.factCheck.summary).toContain("Geprüft wurden nur die 1 neuen oder geänderten von 5 Abschnitten");
+
+    // 2) Ganzer Text auf Wunsch
+    await revise({ fullCheck: true });
+    expect(checks).toHaveLength(2);
+    expect(checks[1]!.scope).toBeUndefined();
+    expect(checks[1]!.html).toContain("erste Absatz");
+
+    // 3) Keine inhaltliche Aenderung: kein Faktencheck-Aufruf
+    draftHtml = original;
+    const same = await revise();
+    expect(checks).toHaveLength(2);
+    expect(same.factCheck.status).toBe("passed");
+    expect(same.factCheck.summary).toContain("Keine inhaltlichen Änderungen");
+  });
+
   it("ueberarbeitet einen bestehenden Beitrag als neuen Entwurf und setzt nur bekannte interne Links", async () => {
     const original = '<!-- wp:paragraph --><p>Alter Text mit Fakt.</p><!-- /wp:paragraph --><script>x()</script>';
     wpFetcher = (async (url: string) => {

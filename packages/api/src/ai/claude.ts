@@ -29,6 +29,7 @@ import {
   type ClusterResult,
   clusterResultSchema,
   type CorrectionInput,
+  type FactCheckScope,
   type LearnResult,
   learnResultSchema,
   type BacklinkResult,
@@ -640,7 +641,7 @@ export class ClaudeAiService implements AiService {
     return this.structured(input.revision ? REVISE_SYSTEM : DRAFT_SYSTEM, content, DRAFT_SCHEMA, (v) => draftResultSchema.parse(v));
   }
 
-  async factCheck(input: { site: SiteProfile; topic: TopicProposal; research: ResearchResult; draft: DraftResult; documents: AiDocument[]; internalLinks?: { title: string; url: string }[] }): Promise<FactCheckResult> {
+  async factCheck(input: { site: SiteProfile; topic: TopicProposal; research: ResearchResult; draft: DraftResult; documents: AiDocument[]; internalLinks?: { title: string; url: string }[]; scope?: FactCheckScope }): Promise<FactCheckResult> {
     const sourceList = input.research.sources.map((s) => `- ${s.title}: ${s.url}`).join("\n") || "(keine)";
     const content: Anthropic.ContentBlockParam[] = [
       ...input.documents.map(documentBlock),
@@ -652,8 +653,11 @@ export class ClaudeAiService implements AiService {
           `Recherchenotizen:\n${input.research.notes}`,
           `Gefundene Quellen:\n${sourceList}`,
           internalLinksBlock(input.internalLinks ?? []),
+          input.scope
+            ? `NUR GEAENDERTE STELLEN: Der Beitrag besteht aus ${input.scope.total} Abschnitten. ${input.scope.changed} davon sind gegenueber dem bereits veroeffentlichten Beitrag neu oder geaendert und stehen unten, je mit einem Marker <!--bN-->; die uebrigen Abschnitte sind unveraendert und gelten als geprueft. Pruefe NUR die gezeigten Abschnitte. Gib in revisedHtml alle gezeigten Abschnitte jeweils mit ihrem Marker (unveraendert, in derselben Reihenfolge) vor dem Abschnitt zurueck; wurde ein Abschnitt vollstaendig entfernt, bleibt nur sein Marker stehen. Gliederung des Gesamtbeitrags (zum Zusammenhang): ${input.scope.outline.join(" | ") || "(keine Zwischenueberschriften)"}`
+            : "",
           `Beitragsentwurf (HTML), Titel: ${input.draft.title}\n${input.draft.contentHtml}`,
-          "Pruefe den Beitragsentwurf jetzt gegen die Belege oben.",
+          input.scope ? "Pruefe die gezeigten Abschnitte jetzt gegen die Belege oben." : "Pruefe den Beitragsentwurf jetzt gegen die Belege oben.",
         ].join("\n\n"),
       },
     ];

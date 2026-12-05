@@ -784,3 +784,26 @@ describe("findSimilar", () => {
     expect(findSimilar({ title: "Homeoffice Steuer absetzen", keyword: "" }, posts)).toEqual([]);
   });
 });
+
+describe("Faktencheck nur für geänderte Stellen", () => {
+  it("zerlegt in oberste Blöcke und erkennt geänderte Abschnitte (Zahlen zählen immer)", async () => {
+    const { topLevelBlocks, planCheckScope, markChanged, mergeChecked } = await import("./checkscope.js");
+    const html = "<h2>Titel</h2><p>Absatz eins mit Inhalt.</p><ul><li>Punkt <ul><li>innen</li></ul></li></ul><p>Frist 15 Monate nach Jahresende.</p><p>Schluss.</p>";
+    const blocks = topLevelBlocks(html);
+    expect(blocks.map((b) => b.text)).toEqual(["Titel", "Absatz eins mit Inhalt.", "Punkt innen", "Frist 15 Monate nach Jahresende.", "Schluss."]);
+
+    const draft = "<h2>Titel</h2><p>Absatz eins mit Inhalt!</p><ul><li>Punkt <ul><li>innen</li></ul></li></ul><p>Frist 18 Monate nach Jahresende.</p><p>Schluss.</p><p>Neuer Absatz.</p>";
+    const plan = planCheckScope(draft, html);
+    expect(plan.changed).toEqual([3, 5]); // geänderte Zahl und neuer Absatz; Satzzeichen allein ändern nichts
+    const marked = markChanged(plan);
+    expect(marked).toContain("<!--b3-->");
+    expect(marked).not.toContain("Absatz eins");
+
+    const merged = mergeChecked(plan, '<!--b3-->\n<p>Frist nach Jahresende.</p>\n<!--b5-->\n');
+    expect(merged).toBe("<h2>Titel</h2>\n<p>Absatz eins mit Inhalt!</p>\n<ul><li>Punkt <ul><li>innen</li></ul></li></ul>\n<p>Frist nach Jahresende.</p>\n<p>Schluss.</p>");
+    // Marker fehlen oder vertauscht: nicht zuordenbar
+    expect(mergeChecked(plan, "<!--b3--><p>x</p>")).toBeUndefined();
+    expect(mergeChecked(plan, "<!--b5--><p>x</p><!--b3--><p>y</p>")).toBeUndefined();
+    expect(mergeChecked(plan, "<p>ohne Marker</p>")).toBeUndefined();
+  });
+});

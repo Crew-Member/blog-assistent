@@ -91,6 +91,8 @@ export interface FactCheck {
   references: { kind: "aktenzeichen" | "norm" | "datum"; text: string; found: boolean }[];
   /** Direkt abgerufene Primärquellen (Gerichte, Gesetze, Behörden). */
   sourcesChecked?: { url: string; ok: boolean; reason?: string }[];
+  /** Gesetzt, wenn nur die geänderten Abschnitte einer Überarbeitung geprüft wurden. */
+  scope?: { mode: "changed"; changed: number; total: number };
   ranAt: string;
   error?: string;
 }

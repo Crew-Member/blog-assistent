@@ -615,7 +615,7 @@ export function buildServer({ config, prisma, storage, ai, images, fetcher, sear
   });
 
   // Legt eine Ueberarbeitung als NEUEN Beitragsentwurf an; der bestehende Beitrag in WordPress bleibt unveraendert.
-  async function createRevision(siteId: string, wpPostId: number, instructions: string) {
+  async function createRevision(siteId: string, wpPostId: number, instructions: string, fullCheck = false) {
     const site = await prisma.site.findUnique({ where: { id: siteId }, select: { id: true, baseUrl: true } });
     if (!site) throw new HttpError(404, "Website nicht gefunden");
     if (!site.baseUrl) throw new HttpError(400, "Für die Website ist keine Adresse hinterlegt");
@@ -645,16 +645,16 @@ export function buildServer({ config, prisma, storage, ai, images, fetcher, sear
         data: {
           siteId: site.id,
           topicId: topic.id,
-          revisionSource: { wpPostId: original.id, title: original.title, url: original.url, html, instructions: instructions.trim(), publishedAt: original.date, ...(builder ? { builder } : {}) },
+          revisionSource: { wpPostId: original.id, title: original.title, url: original.url, html, instructions: instructions.trim(), publishedAt: original.date, ...(builder ? { builder } : {}), ...(fullCheck ? { fullCheck: true } : {}) },
         },
       });
     });
   }
 
   app.post<{ Params: { id: string } }>("/api/sites/:id/revisions", async (request, reply) => {
-    const body = z.object({ wpPostId: z.number().int().positive(), instructions: z.string().max(3000).default("") }).safeParse(request.body);
+    const body = z.object({ wpPostId: z.number().int().positive(), instructions: z.string().max(3000).default(""), fullCheck: z.boolean().default(false) }).safeParse(request.body);
     if (!body.success) return reply.code(400).send({ error: "Ungültige Eingabe" });
-    return reply.code(201).send(await createRevision(request.params.id, body.data.wpPostId, body.data.instructions));
+    return reply.code(201).send(await createRevision(request.params.id, body.data.wpPostId, body.data.instructions, body.data.fullCheck));
   });
 
   // --- Aktualisierungsradar ---------------------------------------------------

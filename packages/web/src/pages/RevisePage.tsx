@@ -253,6 +253,7 @@ export function RevisePage() {
   const [posts, setPosts] = useState<SitePostSummary[]>();
   const [selected, setSelected] = useState<SitePostSummary>();
   const [instructions, setInstructions] = useState("");
+  const [fullCheck, setFullCheck] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -278,7 +279,7 @@ export function RevisePage() {
     setBusy(true);
     setError(undefined);
     try {
-      const post = await api.post<{ id: string }>(`/api/sites/${activeId}/revisions`, { wpPostId: selected.id, instructions });
+      const post = await api.post<{ id: string }>(`/api/sites/${activeId}/revisions`, { wpPostId: selected.id, instructions, fullCheck });
       window.location.hash = `#/posts/${post.id}`;
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -334,6 +335,10 @@ export function RevisePage() {
             <textarea rows={5} value={instructions} onChange={(e) => setInstructions(e.target.value)} placeholder="z. B. Neues Urteil des BGH ergänzen, Bußgeldrahmen aktualisieren, Einstieg kürzer fassen. Ohne Angabe prüft die KI auf Aktualität, Verständlichkeit und SEO." />
           </label>
           <span className="muted">Die KI recherchiert aktuelle Entwicklungen, überarbeitet den Text, prüft die Fakten und setzt passende interne Links auf andere Beiträge der Website. Beim Senden an WordPress entsteht ein neuer Entwurf; der veröffentlichte Beitrag wird nie überschrieben.</span>
+          <label className="row" style={{ flexDirection: "row", gap: 8, flex: "0 0 auto", color: "inherit" }}>
+            <input type="checkbox" style={{ width: "auto" }} checked={fullCheck} onChange={(e) => setFullCheck(e.target.checked)} />
+            <span>Faktencheck für den <strong>ganzen Text</strong> <span className="muted">(Standard: nur neue oder geänderte Abschnitte – das spart Kosten, die unveränderten stammen aus dem veröffentlichten Beitrag)</span></span>
+          </label>
           <div><button disabled={busy} onClick={start}>{busy ? "Bitte warten …" : "Überarbeitung starten"}</button></div>
           <details>
             <summary>Rückwärts-Verlinkung: Wo sollten ältere Beiträge auf diesen Beitrag verweisen?</summary>

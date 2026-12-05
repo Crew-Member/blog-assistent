@@ -1,3 +1,4 @@
+import { markChanged, mergeChecked, outlineOf, planCheckScope } from "./lib/checkscope.js";
 import { autoLinkNorms } from "./lib/norms.js";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { explainAiError } from "./ai/errors.js";
@@ -204,6 +205,8 @@ export interface StoredFactCheck {
   references: Pick<ReferenceCheck, "kind" | "text" | "found">[];
   /** Frei zugaengliche Primaerquellen (Gerichte, Gesetze, Behoerden), die fuer die Pruefung abgerufen wurden. */
   sourcesChecked?: { url: string; ok: boolean; reason?: string }[];
+  /** Gesetzt, wenn nur die geaenderten Abschnitte einer Ueberarbeitung geprueft wurden. */
+  scope?: { mode: "changed"; changed: number; total: number };
   ranAt: string;
   error?: string;
 }
@@ -441,9 +444,32 @@ async function generatePostRun(deps: PipelineDeps, postId: string): Promise<void
     ];
 
     try {
-      const check = await ai.factCheck({ site, topic, research, draft, documents, internalLinks });
-      const { html: checked, stored: base, unverified } = evaluateFactCheck(draft, check, evidence);
-      const stored: StoredFactCheck = { ...base, ...(sourcesChecked.length ? { sourcesChecked } : {}) };
+      // Ueberarbeitung: Nur neue oder geaenderte Abschnitte pruefen (spart Kosten); die uebrigen stammen unveraendert aus dem veroeffentlichten Beitrag.
+      let check: FactCheckResult | undefined;
+      let scopeNote: StoredFactCheck["scope"];
+      const original = rev?.html ? sanitizePostHtml(rev.html) : "";
+      if (original && !(post.revisionSource as { fullCheck?: boolean } | null)?.fullCheck) {
+        const plan = planCheckScope(draft.contentHtml, original);
+        if (plan.blocks.length >= 4 && plan.share <= 0.6) {
+          scopeNote = { mode: "changed", changed: plan.changed.length, total: plan.blocks.length };
+          if (plan.changed.length === 0) {
+            check = { summary: "Keine inhaltlichen Änderungen gegenüber dem veröffentlichten Beitrag; ein Faktencheck war nicht nötig.", issues: [], revisedHtml: draft.contentHtml };
+          } else {
+            const scoped = await ai.factCheck({ site, topic, research, draft: { ...draft, contentHtml: markChanged(plan) }, documents, internalLinks, scope: { changedOnly: true, changed: plan.changed.length, total: plan.blocks.length, outline: outlineOf(plan.blocks) } });
+            const merged = mergeChecked(plan, scoped.revisedHtml);
+            if (merged) check = { ...scoped, revisedHtml: merged };
+            else scopeNote = undefined; // Antwort nicht zuordenbar: ganzen Text pruefen
+          }
+        }
+      }
+      if (!check) check = await ai.factCheck({ site, topic, research, draft, documents, internalLinks });
+      // Unveraenderte Abschnitte stammen aus dem Original: Fundstellen darin gelten durch den veroeffentlichten Beitrag als belegt.
+      const { html: checked, stored: base, unverified } = evaluateFactCheck(draft, check, scopeNote ? [...evidence, stripHtml(original)] : evidence);
+      const stored: StoredFactCheck = {
+        ...base,
+        ...(scopeNote ? { scope: scopeNote, summary: `Geprüft wurden nur die ${scopeNote.changed} neuen oder geänderten von ${scopeNote.total} Abschnitten; der Rest ist unverändert aus dem veröffentlichten Beitrag. ${base.summary}` } : {}),
+        ...(sourcesChecked.length ? { sourcesChecked } : {}),
+      };
       const html = applyLinkPolicy(autoLinkRulings(checked, rulingSources), post.site.baseUrl, knownInternal, linkOptions);
       await prisma.post.update({
         where: { id: postId },

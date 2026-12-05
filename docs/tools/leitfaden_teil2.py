@@ -13,6 +13,8 @@ steps([
     "Am fertigen Beitrag steht unter „Prüfung“ die <b>Änderungsliste</b> mit den Änderungen und Gründen.",
 ])
 para("Ist bei der Website eine Search-Console-Property hinterlegt, bekommt die KI die Suchanfragen, über die der Beitrag gefunden wird (mit Einblendungen, Position und Trend). Sie wählt das Fokus-Keyword bevorzugt daraus und deckt wichtige Anfragen im Text ab. Am Beitrag steht, wie viele Suchanfragen berücksichtigt wurden.")
+h3("Faktencheck bei Überarbeitungen: nur die geänderten Stellen")
+para("Bei einer Überarbeitung prüft der Faktencheck standardmäßig <b>nur die neuen oder geänderten Abschnitte</b>. Abschnitte, die unverändert (oder nur in den Satzzeichen geändert) aus dem veröffentlichten Beitrag stammen, gelten als geprüft; eine geänderte Zahl, ein geändertes Datum oder Aktenzeichen macht den Abschnitt aber immer zum geänderten. Im Reiter „Prüfung“ steht dann: „Geprüft wurden nur die x neuen oder geänderten von y Abschnitten“. Das spart Kosten, weil der Prüfer weniger Text liest und zurückschreibt. Verändert die KI nichts Inhaltliches, entfällt der Aufruf ganz. Wer lieber alles prüfen lassen will, setzt vor „Überarbeitung starten“ den Haken <b>„Faktencheck für den ganzen Text“</b>. Wurde fast alles umgeschrieben (mehr als 60 %) oder ist die Antwort nicht zuordenbar, prüft das Tool automatisch den ganzen Text. Neue Beiträge werden immer vollständig geprüft.")
 h2("7.2 Übernahme in WordPress")
 table(["Situation", "Vorgehen"], [
     ["Normaler Beitrag", "Hauptknopf „Beitrag in WordPress aktualisieren“. Nach Rückfrage wird der veröffentlichte Beitrag überschrieben (Titel, Text, Auszug, SEO-Felder, Beitragsbild). Datum, Adresse, Kategorien, Schlagwörter und Status bleiben. WordPress behält den alten Stand in den Versionen."],
@@ -137,7 +139,7 @@ table(["Posten", "Anmerkung"], [
     ["Recherche (Websuchen)", f"Jede Suche kostet; {mono('RESEARCH_MAX_SEARCHES')} begrenzt sie."],
     ["Entwurf und Faktencheck", "Lange Texte mit dem Hauptmodell. Größter Einzelposten. Liegen Originalunterlagen (z. B. ein Urteil) bei, liest der Entwurf sie mit; je nach Länge kostet das einige Cent mehr."],
     ["Wettbewerbsvergleich", "Eine zusätzliche Websuche und Auswertung je Beitrag; je Website abschaltbar."],
-    ["Überarbeitungen", "Wie neue Beiträge, aber mit engerer Recherche (höchstens 4 Suchen) und ohne Wettbewerbsvergleich."],
+    ["Überarbeitungen", "Wie neue Beiträge, aber mit engerer Recherche (höchstens 4 Suchen), ohne Wettbewerbsvergleich und mit Faktencheck nur der geänderten Abschnitte."],
     ["Bilder", "Je Bild nach Anbieter und Qualität; Bildstudio wie ein erzeugtes Bild."],
     ["Themen-Scout, Radar", "Je Lauf eine Websuche mit dem leichten Modell."],
     ["Keyword-Nachbesserung", "Nur bei zu dünnem Text ein zusätzlicher Aufruf."],

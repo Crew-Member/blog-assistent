@@ -203,6 +203,14 @@ export interface StyleSampleInput {
   text: string;
 }
 
+/** Nur geaenderte Stellen pruefen: Der Entwurf enthaelt nur diese Abschnitte (mit Markern <!--bN-->), der Rest ist unveraendert aus dem veroeffentlichten Beitrag. */
+export interface FactCheckScope {
+  changedOnly: true;
+  changed: number;
+  total: number;
+  outline: string[];
+}
+
 export const factCheckResultSchema = z.object({
   summary: z.string(),
   issues: z.array(
@@ -267,7 +275,7 @@ export interface AiService {
   /** Alternative Titel (hoechstens 65 Zeichen) fuer einen fertigen Beitrag. */
   suggestTitles(input: { site: SiteProfile; title: string; focusKeyword: string; excerpt: string; text: string }): Promise<TitleSuggestions>;
   /** Unabhaengige Pruefung des Entwurfs gegen Recherche und Originalunterlagen; liefert korrigiertes HTML. */
-  factCheck(input: { site: SiteProfile; topic: TopicProposal; research: ResearchResult; draft: DraftResult; documents: AiDocument[]; internalLinks?: { title: string; url: string }[] }): Promise<FactCheckResult>;
+  factCheck(input: { site: SiteProfile; topic: TopicProposal; research: ResearchResult; draft: DraftResult; documents: AiDocument[]; internalLinks?: { title: string; url: string }[]; scope?: FactCheckScope }): Promise<FactCheckResult>;
   /** Waehlt aus den vorhandenen WordPress-Kategorien die passenden (hoechstens drei) fuer einen fertigen Beitrag. */
   suggestCategories(input: { site: SiteProfile; post: { title: string; excerpt: string; focusKeyword: string; text: string }; categories: CategoryOption[] }): Promise<CategorySuggestion>;
   /** Entwirft Beitragsbild: Bild-Prompt (Englisch), Alt-Text, Bildunterschrift und Suchbegriff fuer Stockfotos. */
