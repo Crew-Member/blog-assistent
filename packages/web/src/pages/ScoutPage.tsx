@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { api, type ClusterState, type ScoutState, type Site, type TopicClusterItem } from "../api";
+import { api, type ClusterState, type ScoutState, type SimilarState, type Site, type TopicClusterItem } from "../api";
 import { useLoad } from "../hooks";
 import { Chip, EmptyState, Icon, PageHeader, Spinner, relTime } from "../ui";
 
@@ -15,6 +15,7 @@ function ScoutCard({ site }: { site: Site }) {
   const [error, setError] = useState<string>();
   const [testInfo, setTestInfo] = useState<string>();
   const [wish, setWish] = useState("");
+  const similar = useLoad(() => api.get<SimilarState>(`/api/sites/${site.id}/ideas/similar`));
   const state = scout.data;
 
   async function act(action: () => Promise<unknown>) {
@@ -24,6 +25,7 @@ function ScoutCard({ site }: { site: Site }) {
     try {
       await action();
       await scout.reload();
+      await similar.reload();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -100,6 +102,14 @@ function ScoutCard({ site }: { site: Site }) {
       {testInfo && <span className="ok">{testInfo}</span>}
       {state.lastInfo && !state.running && <span className="muted">Letzter Lauf – {state.lastInfo}</span>}
       {state.enabled && !state.runRequested && !state.running && state.ideas.length === 0 && state.lastRunAt && !state.lastError && <span className="muted">Beim letzten Lauf wurden keine neuen Themen gefunden.</span>}
+      {state.ideas.length > 0 && similar.data && (
+        <span className="muted">
+          {similar.data.available
+            ? `Blog-Abgleich: ${similar.data.posts} vorhandene Beiträge geprüft${similar.data.checkedAt ? ` (${relTime(similar.data.checkedAt)})` : ""}. `
+            : `Blog-Abgleich nicht möglich: ${similar.data.reason} `}
+          <button type="button" className="link" disabled={busy} onClick={() => void act(async () => { await api.get(`/api/sites/${site.id}/ideas/similar?refresh=1`); })}>Neu abgleichen</button>
+        </span>
+      )}
       {state.ideas.map((idea) => (
         <div key={idea.id} className="card stack" style={{ boxShadow: "none" }}>
           <div className="row spread">
@@ -108,6 +118,15 @@ function ScoutCard({ site }: { site: Site }) {
           </div>
           <span className="muted">{[idea.area, idea.keyword && `Suchbegriff: ${idea.keyword}`].filter(Boolean).join(" · ")}</span>
           {idea.origin !== "own" && <span><strong>{idea.origin === "cluster" ? "Einordnung" : "Warum jetzt"}:</strong> {idea.whyNow}</span>}
+          {(similar.data?.matches[idea.id] ?? []).length > 0 && (
+            <div className="notice" style={{ padding: "8px 12px" }}>
+              <strong>{similar.data!.matches[idea.id]![0]!.level === "identical" ? "Vermutlich schon behandelt:" : "Ähnliche Beiträge im Blog:"}</strong>{" "}
+              {similar.data!.matches[idea.id]!.map((m, i) => (
+                <span key={m.url}>{i > 0 && " · "}<a href={m.url} target="_blank" rel="noreferrer noopener">{m.title}</a> <span className="muted">({m.level === "identical" ? "sehr ähnlich" : "ähnlich"})</span></span>
+              ))}
+              {similar.data!.matches[idea.id]![0]!.level === "identical" && <span className="muted"> – dann besser „Als umgesetzt markieren“ oder „Ablehnen“.</span>}
+            </div>
+          )}
           {idea.demandNote && <span><strong>Suchdaten:</strong> {idea.demandNote}</span>}
           {idea.angle && <span><strong>Nutzen für Leser:</strong> {idea.angle}</span>}
           {idea.sources.length > 0 && (
@@ -121,12 +140,14 @@ function ScoutCard({ site }: { site: Site }) {
             ) : (
               <button
                 disabled={busy}
-                onClick={() =>
+                onClick={() => {
+                  const dup = similar.data?.matches[idea.id]?.[0];
+                  if (dup?.level === "identical" && !window.confirm(`Im Blog gibt es vermutlich schon einen sehr ähnlichen Beitrag:\n„${dup.title}“\n\nTrotzdem einen neuen Beitrag erstellen?`)) return;
                   void act(async () => {
                     const post = await api.post<{ id: string }>(`/api/scout/ideas/${idea.id}/post`);
                     window.location.hash = `#/posts/${post.id}`;
-                  })
-                }
+                  });
+                }}
               >
                 Beitrag dazu erstellen
               </button>

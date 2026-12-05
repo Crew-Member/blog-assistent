@@ -23,6 +23,7 @@ import { escapeHtml } from "./lib/html.js";
 import { urlsIn } from "./lib/sources.js";
 import { checkSiteVisibility } from "./lib/visibility.js";
 import { analyzeClusters, type ClusterGap } from "./clusters.js";
+import { findSimilar } from "./lib/similar.js";
 import { correctionsOf, hasCorrections, type PostSnapshot } from "./lib/corrections.js";
 import { autoLinkNorms } from "./lib/norms.js";
 import type { SearchConsole } from "./lib/gsc.js";
@@ -756,6 +757,31 @@ export function buildServer({ config, prisma, storage, ai, images, fetcher, sear
     if (!site) return reply.code(404).send({ error: "Website nicht gefunden" });
     const idea = await prisma.topicIdea.create({ data: { siteId: site.id, origin: "own", ...body.data, whyNow: "Eigener Vorschlag" } });
     return reply.code(201).send(idea);
+  });
+
+  // --- Abgleich der Themenideen mit dem Blog ----------------------------------
+  const blogCache = new Map<string, { at: number; posts: { title: string; url: string; excerpt: string }[] }>();
+  app.get<{ Params: { id: string }; Querystring: { refresh?: string } }>("/api/sites/:id/ideas/similar", async (request, reply) => {
+    const site = await prisma.site.findUnique({ where: { id: request.params.id }, select: { id: true, baseUrl: true } });
+    if (!site) return reply.code(404).send({ error: "Website nicht gefunden" });
+    if (!site.baseUrl.trim()) return { available: false, reason: "Bei der Website ist keine Adresse eingetragen.", posts: 0, checkedAt: null, matches: {} };
+    let cached = blogCache.get(site.id);
+    if (!cached || request.query.refresh === "1" || Date.now() - cached.at > 15 * 60_000) {
+      try {
+        const posts = await fetchAllSitePosts(site.baseUrl, 3, fetcher as never);
+        cached = { at: Date.now(), posts: posts.map((p) => ({ title: p.title, url: p.url, excerpt: p.excerpt })) };
+        blogCache.set(site.id, cached);
+      } catch (error) {
+        return { available: false, reason: `Der Blog konnte nicht gelesen werden: ${error instanceof Error ? error.message : String(error)}`, posts: 0, checkedAt: null, matches: {} };
+      }
+    }
+    const ideas = await prisma.topicIdea.findMany({ where: { siteId: site.id, dismissed: false, postId: null, doneAt: null } });
+    const matches: Record<string, ReturnType<typeof findSimilar>> = {};
+    for (const idea of ideas) {
+      const found = findSimilar({ title: idea.title, keyword: idea.keyword }, cached.posts);
+      if (found.length) matches[idea.id] = found;
+    }
+    return { available: true, reason: "", posts: cached.posts.length, checkedAt: new Date(cached.at).toISOString(), matches };
   });
 
   // --- Lernen aus Korrekturen ------------------------------------------------

@@ -53,6 +53,8 @@ bullets([
     "Bereits behandelte Themen (vorhandene Beiträge, umgesetzte Ideen) lässt der Scout weg.",
 ])
 box("Was der Scout nicht kann", "Er kennt keine allgemeinen Suchvolumina bei Google (Keyword-Planer-Daten hinken ohnehin etwa einen Monat hinterher). „Gefragt“ bedeutet: aktuell, viel besprochen und, mit Search Console, auf deiner eigenen Website nachgefragt. Brandneue Themen tauchen in den Suchdaten oft noch nicht auf; der Scout nimmt sie trotzdem auf.")
+h2("8.2a Abgleich mit dem Blog")
+para("Unter den Ideen steht „Blog-Abgleich: n vorhandene Beiträge geprüft“. Das Tool vergleicht jede offene Idee (Titel und Suchbegriff) mit den Titeln und Auszügen der veröffentlichten Beiträge der Website und zeigt darunter <b>ähnliche Beiträge</b> mit Link: „Ähnliche Beiträge im Blog“ (ähnlich) oder „Vermutlich schon behandelt“ (sehr ähnlich). Der Vergleich ist kostenlos und rechnet mit Wortstämmen; allgemeine Rechtswörter wie „Recht“ oder „Pflicht“ zählen nicht. Bei einer sehr ähnlichen Idee fragt das Tool vor „Beitrag dazu erstellen“ nach. „Neu abgleichen“ liest den Blog neu (sonst höchstens alle 15 Minuten). Der Vergleich erkennt gleiche Wörter, keine sinngleichen Formulierungen: Prüfe bei Zweifeln den Blog selbst. Ist der Blog nicht lesbar, steht der Grund dort.")
 h2("8.3 Eigene Themen und gezielte Suche")
 para("Du musst nicht auf den Scout warten: Im Feld <b>Eigenes Thema oder Stichworte</b> (oberhalb der Ideenliste) gibst du selbst etwas vor, z. B. „Kündigung im Homeoffice“ oder „Datenschutz bei Bewerbungsfotos“. Danach hast du zwei Möglichkeiten:")
 table(["Schaltfläche", "Was passiert", "Kosten"], [

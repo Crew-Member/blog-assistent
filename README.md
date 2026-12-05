@@ -155,6 +155,10 @@ Beim Fertigstellen eines Entwurfs speichert das Tool die KI-Fassung (`Post.origi
 
 Der Reiter „Text“ bearbeitet den Beitrag direkt in der Ansicht (`contentEditable`, bereinigt auf die erlaubten Tags: h2, h3, p, ul, ol, li, strong, em, blockquote, a, Tabellen; der Server bereinigt beim Speichern zusätzlich) mit Formatierleiste, Gliederung (Sprung zu H2/H3), Suche in Ansicht und Quelltext und mitlaufender Speichern-Leiste. Der HTML-Quelltext bleibt als zweite Ansicht erhalten (mit Zeilenumbrüchen je Block). Beim KI-Nachschärfen hat eine ausdrückliche Anweisung Vorrang vor dem Stilleitfaden (auch Eigenwerbung); Adressen und Domains, die die Anweisung nennt, dürfen verlinkt werden (`namedTargets`, `allowedHosts` in der Linkregel), alle anderen neuen Links werden weiterhin entfernt.
 
+### Abgleich der Themenideen mit dem Blog
+
+`GET /api/sites/:id/ideas/similar` (optional `?refresh=1`) vergleicht die offenen Ideen mit den veröffentlichten Beiträgen der Website (bis 300, 15 Minuten im Speicher gehalten): Anteil der eigenständigen Themenwörter (Wortstämme, ohne allgemeine Rechtswörter) der Idee in Titel bzw. Auszug eines Beitrags; ab 0,5 „ähnlich“, ab 0,75 „sehr ähnlich“ (bei drei oder mehr Themenwörtern müssen mindestens zwei übereinstimmen). Die Ideenliste zeigt die Treffer mit Link, bei „sehr ähnlich“ fragt „Beitrag dazu erstellen“ nach. Kein KI-Aufruf, keine Kosten.
+
 ### Normlinks (DSGVO, BDSG)
 
 Beim Erstellen und bei der KI-Nachschärfung verlinkt das Tool Verweise wie „Art. 6 Abs. 1 lit. f DSGVO“ oder „§ 26 BDSG“ automatisch auf dsgvo-online.net (`/dsgvo/art-6-dsgvo/`, `/bdsg/26-bdsg/`). Es wird nur die erste Fundstelle je Norm verlinkt, nicht in Überschriften; vorhandene Links, die nur aus einer solchen Norm bestehen, werden auf dsgvo-online.net umgestellt. Normlinks zählen nicht gegen die Obergrenze externer Links. Bereits gespeicherte Beiträge bleiben unverändert.

@@ -766,3 +766,21 @@ describe("namedTargets und freigegebene Domains", () => {
     expect(applyLinkPolicy(html, "https://kirmse.eu", []).match(/<a /g)).toBeNull();
   });
 });
+
+describe("findSimilar", () => {
+  const posts = [
+    { title: "Urlaubsverfall bei Langzeiterkrankung: Frist 15 Monate", url: "https://x.de/a/", excerpt: "" },
+    { title: "Resturlaub übertragen: Frist 31. März und Hinweispflicht", url: "https://x.de/b/", excerpt: "Urlaub verfällt nur nach Hinweis." },
+    { title: "Bußgelder nach der DSGVO im Überblick", url: "https://x.de/c/", excerpt: "" },
+  ];
+
+  it("erkennt identische und ähnliche Beiträge, ignoriert allgemeine Rechtswörter", async () => {
+    const { findSimilar } = await import("./similar.js");
+    const same = findSimilar({ title: "Urlaubsverfall bei Langzeiterkrankung", keyword: "urlaubsverfall langzeiterkrankung" }, posts);
+    expect(same[0]).toMatchObject({ url: "https://x.de/a/", level: "identical" });
+    const near = findSimilar({ title: "Urlaub und Hinweispflicht des Arbeitgebers", keyword: "urlaub hinweispflicht" }, posts);
+    expect(near.map((p) => p.url)).toContain("https://x.de/b/");
+    expect(findSimilar({ title: "Rechte und Pflichten im Arbeitsrecht", keyword: "" }, posts)).toEqual([]);
+    expect(findSimilar({ title: "Homeoffice Steuer absetzen", keyword: "" }, posts)).toEqual([]);
+  });
+});

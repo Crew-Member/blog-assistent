@@ -343,6 +343,34 @@ describe.skipIf(!hasDb)("API + Pipeline (mit Postgres)", () => {
     expect((await app.inject({ method: "GET", url: "/api/sites/gibtsnicht/learn", headers: { cookie } })).statusCode).toBe(404);
   });
 
+  it("Themenideen: Abgleich mit dem Blog der Website (aehnliche Beitraege, nicht lesbarer Blog)", async () => {
+    const base = "https://93.184.216.34";
+    let fail = false;
+    wpFetcher = (async (url: string | URL | Request) => {
+      if (fail) return new Response("kaputt", { status: 500 });
+      if (new URL(String(url)).pathname.endsWith("/wp-json/wp/v2/posts")) return new Response(JSON.stringify([{ id: 1, title: { rendered: "Urlaubsverfall bei Langzeiterkrankung: Frist 15 Monate" }, link: `${base}/urlaub/`, date: "2026-01-01T00:00:00", excerpt: { rendered: "" } }]));
+      return new Response("[]");
+    }) as typeof fetch;
+    await setup(new FakeAiService());
+    const siteId = (await app.inject({ method: "POST", url: "/api/sites", headers: { cookie }, payload: { name: "Blog", baseUrl: base } })).json().id as string;
+    const idea = async (title: string) => (await app.inject({ method: "POST", url: `/api/sites/${siteId}/scout/ideas`, headers: { cookie }, payload: { title } })).json().id as string;
+    const same = await idea("Urlaubsverfall bei Langzeiterkrankung");
+    const other = await idea("Homeoffice Steuer absetzen");
+    const res = (await app.inject({ method: "GET", url: `/api/sites/${siteId}/ideas/similar`, headers: { cookie } })).json();
+    expect(res).toMatchObject({ available: true, posts: 1 });
+    expect(res.matches[same][0]).toMatchObject({ url: `${base}/urlaub/`, level: "identical" });
+    expect(res.matches[other]).toBeUndefined();
+
+    fail = true;
+    const cached = (await app.inject({ method: "GET", url: `/api/sites/${siteId}/ideas/similar`, headers: { cookie } })).json();
+    expect(cached.available).toBe(true); // aus dem Zwischenspeicher
+    const broken = (await app.inject({ method: "GET", url: `/api/sites/${siteId}/ideas/similar?refresh=1`, headers: { cookie } })).json();
+    expect(broken.available).toBe(false);
+    expect(broken.reason).toContain("Der Blog konnte nicht gelesen werden");
+    const noUrl = (await app.inject({ method: "POST", url: "/api/sites", headers: { cookie }, payload: { name: "Ohne" } })).json().id as string;
+    expect((await app.inject({ method: "GET", url: `/api/sites/${noUrl}/ideas/similar`, headers: { cookie } })).json().available).toBe(false);
+  });
+
   it("uebergibt PDF als Base64 und Mails als Text an die KI", async () => {
     const seen: { kind: string; hasBase64: boolean; text?: string }[] = [];
     await setup(

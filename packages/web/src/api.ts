@@ -435,3 +435,18 @@ export interface LearnState {
   analyzedAt: string | null;
   newPosts: number;
 }
+
+export interface SimilarPost {
+  title: string;
+  url: string;
+  score: number;
+  level: "identical" | "similar";
+}
+
+export interface SimilarState {
+  available: boolean;
+  reason: string;
+  posts: number;
+  checkedAt: string | null;
+  matches: Record<string, SimilarPost[]>;
+}

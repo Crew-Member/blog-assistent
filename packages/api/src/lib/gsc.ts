@@ -296,9 +296,9 @@ const QUESTION_STARTS = new Set([
 const STOP_STEMS = new Set(["wird", "werden", "sind", "gibt", "muss", "müsse", "kann", "könne", "darf", "dürfe", "wann", "welc", "einer", "eine", "einen", "nicht", "oder", "auch", "wenn", "dass", "durc", "gegen", "nach", "über", "unter", "arbei"]);
 
 /** Allgemeine Wörter, die in fast jedem Rechtsthema vorkommen: Ein Treffer allein darauf macht eine Frage nicht themenbezogen. */
-const GENERIC_STEMS = new Set(["recht", "pflic", "anspr", "geset", "regel", "frage", "fall", "arbei", "rechte", "beitr", "mitte", "welch", "habe", "mein", "meine", "hilfe", "tipps", "muste", "vorla", "bei", "zeit", "lange", "mögli", "erlau", "verbo", "gilt", "unter", "firma", "unter", "daten", "schut", "kosten"]);
+export const GENERIC_STEMS = new Set(["recht", "pflic", "anspr", "geset", "regel", "frage", "fall", "arbei", "rechte", "beitr", "mitte", "welch", "habe", "mein", "meine", "hilfe", "tipps", "muste", "vorla", "bei", "zeit", "lange", "mögli", "erlau", "verbo", "gilt", "unter", "firma", "unter", "daten", "schut", "kosten"]);
 
-const stemsOf = (text: string): string[] =>
+export const stemsOf = (text: string): string[] =>
   [...new Set(text.toLowerCase().split(/[^a-zäöüß0-9]+/).filter((w) => w.length >= 4).map((w) => w.slice(0, 5)).filter((s) => !STOP_STEMS.has(s)))];
 
 /** Sieht die Suchanfrage wie eine Frage aus (Fragewort am Anfang oder Fragezeichen)? */
