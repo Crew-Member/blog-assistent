@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { POST_LABEL, api, isBusy, type Competition, type PostUsage, type FactCheck, type PostDetail, type Site, type PostImage, type TitleSuggestion, type WpPrepare, type WpPublishResult } from "../api";
 import { useLoad } from "../hooks";
+import { ContentEditor } from "./ContentEditor";
 import { usd } from "./CostsPage";
 import { Chip, Icon, PageHeader, POST_TONE, SkeletonPage, Spinner, Stepper, StatusChip, type Tone } from "../ui";
 
@@ -751,11 +752,11 @@ export function PostPage({ id }: { id: string }) {
               {data.researchNotes && <details className="card"><summary>Recherchenotizen der KI{data.revisionOf ? " und Änderungsliste" : ""}</summary><pre>{data.researchNotes}</pre></details>}
             </div>
 
-            <div role="tabpanel" hidden={activeTab !== "text"} className="grid">
-              <div className="stack">
-                <RefinePanel post={data} dirty={dirty} onDone={() => void reload()} />
-                <div className="card stack">
-                  <div className="card-title"><Icon name="pen" /> Text bearbeiten</div>
+            <div role="tabpanel" hidden={activeTab !== "text"} className="stack-lg">
+              <RefinePanel post={data} dirty={dirty} onDone={() => void reload()} />
+              <details className="card fold-card">
+                <summary>Titel und Angaben für Suchmaschinen <span className="muted" style={{ fontWeight: 400 }}>– Titel, Slug, Fokus-Keyword, Meta-Description, Auszug</span></summary>
+                <div className="stack" style={{ marginTop: 10 }}>
                   <label>Titel<input value={form.title} onChange={set("title")} /></label>
                   <TitleSuggestions postId={id} current={form.title} onPick={(title) => { setForm({ ...form, title }); setSaved(false); setDirty(true); }} />
                   <div className="row">
@@ -764,7 +765,12 @@ export function PostPage({ id }: { id: string }) {
                   </div>
                   <label>Meta-Description <span className="muted">({form.metaDescription.length}/155)</span><textarea rows={2} value={form.metaDescription} onChange={set("metaDescription")} /></label>
                   <label>Auszug<textarea rows={3} value={form.excerpt} onChange={set("excerpt")} /></label>
-                  <label>Inhalt (HTML)<textarea rows={18} value={form.contentHtml} onChange={set("contentHtml")} className="mono" /></label>
+                </div>
+              </details>
+              <div className="card stack">
+                <div className="card-title"><Icon name="pen" /> Text bearbeiten</div>
+                <ContentEditor title={form.title} value={form.contentHtml} onChange={(html) => { setForm((f) => ({ ...f, contentHtml: html })); setSaved(false); setDirty(true); }} />
+                <div className="savebar stack" style={{ gap: 6 }}>
                   {saveError && <p className="error">{saveError}</p>}
                   <div className="row">
                     <button
@@ -786,12 +792,6 @@ export function PostPage({ id }: { id: string }) {
                     {dirty && !saved && <Chip tone="warn">Ungespeicherte Änderungen</Chip>}
                     <button className="secondary" onClick={async () => { if (confirm("Neu recherchieren und schreiben? Manuelle Änderungen gehen verloren.")) { await api.post(`/api/posts/${id}/regenerate`); void reload(); } }}><Icon name="refresh" size={16} /> Neu erstellen</button>
                   </div>
-                </div>
-              </div>
-              <div className="stack">
-                <div className="card preview">
-                  <h1>{form.title}</h1>
-                  <div dangerouslySetInnerHTML={{ __html: form.contentHtml }} />
                 </div>
               </div>
             </div>

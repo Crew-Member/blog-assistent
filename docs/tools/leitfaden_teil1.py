@@ -181,12 +181,12 @@ h2("4.3 Die Beitragsseite mit Reitern")
 para("Sobald der Entwurf fertig ist, öffnet sich die Beitragsseite mit fünf Reitern. Die Leiste bleibt beim Scrollen oben stehen. Jeder Reiter zeigt einen Status. Deine Eingaben bleiben beim Wechsel zwischen den Reitern erhalten.")
 table(["Reiter", "Inhalt", "Status in der Leiste"], [
     ["Prüfung", "Ergebnis des Faktenchecks, nicht belegte Aussagen („bitte prüfen“), Quellen, Recherchenotizen. Bei Überarbeitungen steht hier die Änderungsliste.", "ok / offen / „3 prüfen“"],
-    ["Text", "„Mit KI nachschärfen“, Titel, Slug, Fokus-Keyword, Meta-Description, Auszug, Inhalt (HTML), daneben die Vorschau.", "„ungespeichert“"],
+    ["Text", "„Mit KI nachschärfen“, Titel und Angaben für Suchmaschinen (einklappbar), Textbearbeitung direkt in der Ansicht mit Suche und Gliederung, wahlweise als HTML-Quelltext.", "„ungespeichert“"],
     ["SEO", "SEO-Prüfung mit Keyword-Dichte, Vergleich mit den Top-Ergebnissen, weitere Keywords.", "z. B. 9/11"],
     ["Bild", "Bildvorschlag, Prompt, Erzeugen, Upload, Alt-Text, Bildunterschrift.", "ok / fehlt"],
     ["WordPress", "Kategorien, Hauptkategorie, Schlagwörter, Senden oder Aktualisieren.", "offen / gesendet"],
 ], [2.6, 10.0, 3.8])
-shot("t-text.png", 13.0, "Abb. 3: Reiter „Text“ – Bearbeiten links, Vorschau rechts (Platzhalterdaten).")
+shot("t-text.png", 13.0, "Abb. 3: Reiter „Text“ – Bearbeitung direkt in der Ansicht, Formatierleiste oben, Gliederung rechts (Platzhalterdaten).")
 h3("Reiter Prüfung")
 bullets([
     "<b>Faktencheck:</b> Status „bestanden“, „korrigiert“, „bitte prüfen“ oder „nicht durchgeführt“. Beanstandete Aussagen sind entfernt oder entschärft und im Protokoll aufgeführt.",
@@ -196,7 +196,8 @@ bullets([
 box("Grenzen", "Der Faktencheck verringert das Risiko falscher Angaben, ersetzt aber nicht deine fachliche Prüfung vor der Veröffentlichung. Er kennt nur, was in den Belegen steht.", "warn")
 h3("Reiter Text")
 bullets([
-    "<b>Mit KI nachschärfen:</b> Du gibst eine Anweisung („Einstieg griffiger“, „kürzer fassen“, „Handlungsempfehlungen als Checkliste“). Die KI ändert nur den Text, ohne neue Fakten und ohne neue Links. Das Ergebnis lässt sich rückgängig machen.",
+    "<b>Mit KI nachschärfen:</b> Du gibst eine Anweisung („Einstieg griffiger“, „kürzer fassen“, „Handlungsempfehlungen als Checkliste“). Die KI ändert nur den Text, ohne neue Fakten und ohne neue Links. Das Ergebnis lässt sich rückgängig machen. <b>Ausdrückliche Wünsche gehen vor:</b> Willst du Eigenwerbung (z. B. einen Hinweis auf eure Schulungen), schreibe es in die Anweisung; sie hat Vorrang vor dem Stilleitfaden. Einen <b>Link</b> setzt die KI, wenn du die Adresse oder Domain nennst („… mit Link auf beispiel-schulung.net“); ohne genannte Adresse bleibt es bei „keine neuen Links“.",
+    "<b>Text bearbeiten:</b> Du bearbeitest den Text direkt in der Ansicht (wie er später im Beitrag aussieht). Die Formatierleiste bietet Fett, Kursiv, Zwischenüberschriften, Listen, Links, Rückgängig und Wiederholen und bleibt beim Scrollen oben stehen. Rechts steht die <b>Gliederung</b>: Ein Klick springt zum Abschnitt. Die <b>Suche</b> (Enter = nächster Treffer) markiert Fundstellen in der Ansicht und im Quelltext. Über „HTML-Quelltext“ erreichst du bei Bedarf den Rohtext. Die Leiste mit „Änderungen speichern“ bleibt unten stehen. Eingefügter Text wird ohne Formatierung übernommen.",
     "<b>Titelvorschläge:</b> Fünf Alternativen mit Länge und Hinweis, ob das Fokus-Keyword enthalten ist.",
     "<b>Speichern:</b> „Änderungen speichern“ nicht vergessen. Gesendet wird immer der gespeicherte Stand; ein Hinweis erinnert dich daran.",
     "<b>Neu erstellen:</b> Recherche und Text komplett neu; deine manuellen Änderungen gehen dabei verloren.",
