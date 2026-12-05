@@ -562,6 +562,31 @@ describe.skipIf(!hasDb)("API + Pipeline (mit Postgres)", () => {
     expect(post.researchNotes).toContain("Fakt aktualisiert");
   });
 
+  it("Nachschaerfen: vom Redakteur genannte Domains duerfen verlinkt werden (Eigenwerbung auf Wunsch), andere neue Links nicht", async () => {
+    const seen: string[] = [];
+    await setup(fakeWith({
+      refine: async (input) => {
+        seen.push(input.instruction);
+        return { contentHtml: `<p>${"Text ".repeat(60)}Mehr zu unseren Angeboten: <a href="https://datenschutzschulung.net/ki/">KI-Schulungen</a> und <a href="https://zufall.example/x">fremd</a>.</p>`, note: "Hinweis ergänzt." };
+      },
+    }));
+    const postId = await makePost(await createSite());
+    const run = async (instruction: string) => app.inject({ method: "POST", url: `/api/posts/${postId}/refine`, headers: { cookie }, payload: { instruction } });
+
+    expect((await run("Füge am Ende einen Hinweis mit Link auf datenschutzschulung.net zu unseren KI-Schulungen ein")).statusCode).toBe(200);
+    expect(seen[0]).toContain("https://datenschutzschulung.net");
+    let post = (await app.inject({ method: "GET", url: `/api/posts/${postId}`, headers: { cookie } })).json();
+    expect(post.contentHtml).toContain('href="https://datenschutzschulung.net/ki/"');
+    expect(post.contentHtml).not.toContain("zufall.example");
+
+    // Ohne genannte Adresse bleibt es bei der Regel "keine neuen Links"
+    await app.inject({ method: "POST", url: `/api/posts/${postId}/refine/undo`, headers: { cookie } });
+    expect((await run("Füge am Ende einen Hinweis auf unsere Schulungen ein")).statusCode).toBe(200);
+    expect(seen[1]).not.toContain("Systemhinweis");
+    post = (await app.inject({ method: "GET", url: `/api/posts/${postId}`, headers: { cookie } })).json();
+    expect(post.contentHtml).not.toContain("datenschutzschulung.net");
+  });
+
   it("schaerft den Text nach Anweisung nach, haelt Footer und Linkregeln ein und macht es rueckgaengig", async () => {
     const seen: { instruction: string; html: string }[] = [];
     await setup(fakeWith({

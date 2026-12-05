@@ -14,7 +14,7 @@ import type { AiService } from "./ai/types.js";
 import type { Config } from "./config.js";
 import type { FileStorage } from "./lib/storage.js";
 import { detectKind, extractDocument, stripHtml } from "./lib/extract.js";
-import { applyLinkPolicy, sanitizePostHtml, unwrapBlockedLinks, unwrapLinksNotIn, urlKey } from "./lib/html.js";
+import { applyLinkPolicy, namedTargets, sanitizePostHtml, unwrapBlockedLinks, unwrapLinksNotIn, urlKey } from "./lib/html.js";
 import { selfUrls } from "./pipeline.js";
 import { demandPeriods } from "./lib/gsc.js";
 import { analyzeSeoPotential, seoOverview, seoThresholds } from "./lib/seo-potential.js";
@@ -1087,6 +1087,9 @@ export function buildServer({ config, prisma, storage, ai, images, fetcher, sear
       current = current.trimEnd().slice(0, -closing.length).trimEnd();
       footer = `\n${closing}${footerStamp}`;
     }
+    // Vom Redakteur ausdruecklich genannte Adressen duerfen verlinkt werden (z. B. "Link auf beispiel-schulung.net einfuegen").
+    const named = namedTargets(body.data.instruction);
+    const instruction = named.urls.length ? `${body.data.instruction}\n\n[Systemhinweis: Der Redakteur nennt diese Adressen; sie dürfen im Text verlinkt werden: ${named.urls.join(", ")}]` : body.data.instruction;
     let result;
     try {
       result = await ai.refine({
@@ -1094,7 +1097,7 @@ export function buildServer({ config, prisma, storage, ai, images, fetcher, sear
         title: post.title ?? "",
         focusKeyword: post.focusKeyword ?? "",
         contentHtml: current,
-        instruction: body.data.instruction,
+        instruction,
       });
     } catch (error) {
       return reply.code(502).send({ error: `Überarbeitung nicht möglich: ${explainAiError(error)}` });
@@ -1109,7 +1112,7 @@ export function buildServer({ config, prisma, storage, ai, images, fetcher, sear
         return [];
       }
     });
-    const html = applyLinkPolicy(unwrapLinksNotIn(sanitizePostHtml(result.contentHtml), existing), post.site.baseUrl, existing, { generalAllowed: existing, blockedHosts: competitorHosts, blockedUrls: selfUrls(post.site.baseUrl, post.revisionSource as { url?: string; wpPostId?: number } | null) });
+    const html = applyLinkPolicy(unwrapLinksNotIn(sanitizePostHtml(result.contentHtml), existing, named.hosts), post.site.baseUrl, existing, { generalAllowed: existing, allowedHosts: named.hosts, blockedHosts: competitorHosts.filter((h) => !named.hosts.includes(h)), blockedUrls: selfUrls(post.site.baseUrl, post.revisionSource as { url?: string; wpPostId?: number } | null) });
     if (html.length < current.length * 0.3) return reply.code(422).send({ error: "Die KI hat den Text stark gekürzt – die Änderung wurde nicht übernommen. Bitte die Anweisung genauer fassen." });
     const log = (Array.isArray(post.refineLog) ? post.refineLog : []).filter((x): x is string => typeof x === "string");
     await prisma.post.update({ where: { id: post.id }, data: { previousContentHtml: post.contentHtml, contentHtml: `${sanitizePostHtml(autoLinkNorms(html))}${footer}`, refineLog: [...log, body.data.instruction.slice(0, 300)].slice(-20) } });

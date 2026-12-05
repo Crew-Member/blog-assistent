@@ -78,6 +78,8 @@ export interface LinkPolicyOptions {
    * Ohne Angabe sind nur Primaerquellen erlaubt.
    */
   generalAllowed?: Iterable<string>;
+  /** Domains, die der Nutzer ausdruecklich genannt hat (z. B. in einer Anweisung): Links darauf bleiben unabhaengig von Quellenregeln und Obergrenzen stehen. */
+  allowedHosts?: Iterable<string>;
   /** Domains, auf die nicht verlinkt wird (z. B. verglichene Wettbewerber-Seiten). */
   blockedHosts?: Iterable<string>;
   /** Adressen, auf die nie verlinkt wird (z. B. der Originalbeitrag, den die Ueberarbeitung ersetzt). */
@@ -102,6 +104,7 @@ export function applyLinkPolicy(html: string, siteOrigin: string, internalAllowe
   const general = new Set([...(options.generalAllowed ?? [])].map(normUrl));
   const blocked = new Set([...(options.blockedHosts ?? [])].map((h) => h.toLowerCase().replace(/^www\./, "")));
   const blockedUrls = new Set([...(options.blockedUrls ?? [])].map(urlKey));
+  const userHosts = new Set([...(options.allowedHosts ?? [])].map((h) => h.toLowerCase().replace(/^www\./, "")));
   const anchor = /<a\s[^>]*?href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi;
 
   const parse = (href: string): URL | undefined => {
@@ -135,6 +138,11 @@ export function applyLinkPolicy(html: string, siteOrigin: string, internalAllowe
     if (!url) return inner;
     const key = normUrl(url.toString());
     // Normlinks (dsgvo-online.net) setzt das Tool selbst; sie zaehlen nicht gegen die Obergrenzen.
+    if (userHosts.has(hostName(url)) && /^https?:$/.test(url.protocol)) {
+      if (seen.has(key)) return inner;
+      seen.add(key);
+      return whole;
+    }
     if (isNormLink(href)) {
       if (seen.has(key)) return inner;
       seen.add(key);
@@ -160,7 +168,40 @@ export function applyLinkPolicy(html: string, siteOrigin: string, internalAllowe
 }
 
 /** Entfernt alle Links, deren Adresse nicht in der Liste steht (Linktext bleibt). */
-export function unwrapLinksNotIn(html: string, allowed: Iterable<string>): string {
+export function unwrapLinksNotIn(html: string, allowed: Iterable<string>, allowedHosts: Iterable<string> = []): string {
   const known = new Set([...allowed].map(normUrl));
-  return html.replace(/<a\s[^>]*?href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi, (whole, href: string, inner: string) => (known.has(normUrl(href.replace(/&amp;/g, "&"))) ? whole : inner));
+  const hosts = new Set([...allowedHosts].map((h) => h.toLowerCase().replace(/^www\./, "")));
+  const hostOf = (href: string) => {
+    try {
+      return new URL(href).hostname.toLowerCase().replace(/^www\./, "");
+    } catch {
+      return "";
+    }
+  };
+  return html.replace(/<a\s[^>]*?href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi, (whole, href: string, inner: string) => {
+    const clean = href.replace(/&amp;/g, "&");
+    return known.has(normUrl(clean)) || hosts.has(hostOf(clean)) ? whole : inner;
+  });
+}
+
+const NAMED_TLDS = "de|com|net|org|eu|gmbh|info|io|at|ch|online|digital|law|legal|academy|training|schule|berlin|cloud|ai|tech";
+
+/** Adressen und Domains, die der Nutzer in einem Text (z. B. einer Anweisung) ausdruecklich nennt: vollstaendige Adressen und blosse Domains wie "beispiel-schulung.net". */
+export function namedTargets(text: string): { urls: string[]; hosts: string[] } {
+  const urls = new Set<string>();
+  for (const m of text.matchAll(/https?:\/\/[^\s<>"')\]]+/gi)) urls.add(m[0].replace(/[.,;:!?)]+$/, ""));
+  const covered = [...urls].join(" ");
+  for (const m of text.matchAll(new RegExp(`(?<![\\w@./-])((?:[a-z0-9äöü][a-z0-9äöü-]*\\.)+(?:${NAMED_TLDS}))(?![\\w-])(?:/[^\\s<>"')\\]]*)?`, "gi"))) {
+    const found = m[0].replace(/[.,;:!?)]+$/, "");
+    if (!covered.toLowerCase().includes(found.toLowerCase())) urls.add(`https://${found}`);
+  }
+  const hosts = new Set<string>();
+  for (const u of urls) {
+    try {
+      hosts.add(new URL(u).hostname.toLowerCase().replace(/^www\./, ""));
+    } catch {
+      /* ungueltig */
+    }
+  }
+  return { urls: [...urls], hosts: [...hosts] };
 }

@@ -752,3 +752,17 @@ describe("Lernen aus Korrekturen: Vergleich", () => {
     expect(hasCorrections(same)).toBe(false);
   });
 });
+
+describe("namedTargets und freigegebene Domains", () => {
+  it("erkennt genannte Adressen und blosse Domains, aber keine Abkuerzungen", async () => {
+    const { namedTargets, applyLinkPolicy, unwrapLinksNotIn } = await import("./html.js");
+    const t = namedTargets("Link auf datenschutzschulung.net einfügen, z. B. https://www.beispiel.de/seite. Siehe Abs.h oder bzw. u.a.");
+    expect(t.urls).toEqual(["https://www.beispiel.de/seite", "https://datenschutzschulung.net"]);
+    expect(t.hosts.sort()).toEqual(["beispiel.de", "datenschutzschulung.net"]);
+    expect(namedTargets("Keine Adresse, nur z. B. Text.").urls).toEqual([]);
+    const html = '<p><a href="https://datenschutzschulung.net/ki/">A</a> <a href="https://www.datenschutzschulung.net/b">B</a> <a href="https://fremd.example/">C</a></p>';
+    expect(unwrapLinksNotIn(html, [], t.hosts)).toBe('<p><a href="https://datenschutzschulung.net/ki/">A</a> <a href="https://www.datenschutzschulung.net/b">B</a> C</p>');
+    expect(applyLinkPolicy(html, "https://kirmse.eu", [], { allowedHosts: t.hosts }).match(/<a /g)).toHaveLength(2);
+    expect(applyLinkPolicy(html, "https://kirmse.eu", []).match(/<a /g)).toBeNull();
+  });
+});

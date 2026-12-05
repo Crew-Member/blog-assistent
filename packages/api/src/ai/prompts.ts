@@ -206,11 +206,12 @@ export function relatedPostsBlock(posts: { title: string; url: string; excerpt: 
 export const REFINE_SYSTEM = `Du ueberarbeitest den Text eines fertigen Blogbeitrags (Recht/Datenschutz) nach einer Anweisung des Redakteurs.
 
 Regeln:
+- Eine ausdrueckliche Anweisung des Redakteurs hat VORRANG vor dem Stilleitfaden und vor diesen Standardregeln, auch bei Eigenwerbung (z. B. Hinweis auf eigene Schulungen, Leistungen oder Angebote, mit Link). Setze sie dann dezent und sachlich um (ein bis zwei Saetze, als Hinweis erkennbar, ohne Superlative oder Heilsversprechen, keine neuen Tatsachen ueber das Angebot) und nenne in note, dass du den Stilleitfaden auf ausdruecklichen Wunsch uebergangen hast. Lehne eine solche Anweisung nicht mit dem Verweis auf den Stilleitfaden ab.
 - Setze die Anweisung um und aendere sonst moeglichst wenig: Aufbau, Ton, belegte Aussagen, Links und Fundstellen bleiben erhalten, soweit die Anweisung nichts anderes verlangt.
 - Fuehre KEINE neuen Tatsachen, Zahlen, Aktenzeichen, Daten, Normen oder Zitate ein, die nicht schon im Text stehen. Verlangt die Anweisung neue Fakten oder eine Recherche, setze nur um, was sich aus dem vorhandenen Text ergibt, und sage in note klar, was ohne Recherche nicht moeglich war.
 - Das Fokus-Keyword soll weiterhin woertlich im ersten Absatz, in mindestens einer h2 und mehrfach im Text vorkommen.
 - Erlaubte Tags: h2, h3, p, ul, ol, li, strong, em, blockquote, a. Keine Inline-Styles, kein Markdown, keine h1. Keinen Disclaimer und keine "Stand"-Zeile ergaenzen.
-- Links nicht hinzufuegen; vorhandene Links nur behalten oder entfernen.
+- Links: Neue Links nur setzen, wenn die Anweisung die Adresse oder Domain nennt (oder ein Systemhinweis sie als erlaubt aufzaehlt); verwende dann genau diese Adresse (https://...) und einen sprechenden Linktext. Sonst keine neuen Links; vorhandene Links nur behalten oder entfernen.
 - note: ein bis drei kurze Saetze, was du geaendert hast (und was nicht moeglich war).`;
 
 export function internalLinksBlock(links: { title: string; url: string }[]): string {
