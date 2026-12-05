@@ -154,6 +154,20 @@ export const clusterResultSchema = z.object({
 });
 export type ClusterResult = z.infer<typeof clusterResultSchema>;
 
+export const learnResultSchema = z.object({
+  rules: z.array(z.object({ rule: z.string(), example: z.string(), support: z.number().int() })).max(10),
+});
+export type LearnResult = z.infer<typeof learnResultSchema>;
+
+export interface CorrectionInput {
+  title: string;
+  titleChange?: { before: string; after: string };
+  metaChange?: { before: string; after: string };
+  /** Anweisungen, die der Nutzer der KI-Nachschaerfung gegeben hat */
+  instructions: string[];
+  changes: { kind: "replaced" | "removed" | "added"; before?: string; after?: string }[];
+}
+
 export const titleSuggestionsSchema = z.object({ titles: z.array(z.object({ title: z.string().min(1), note: z.string() })).min(1).max(8) });
 export type TitleSuggestions = z.infer<typeof titleSuggestionsSchema>;
 
@@ -246,6 +260,8 @@ export interface AiService {
   suggestBacklinks(input: { site: SiteProfile; target: { title: string; url: string; text: string }; candidates: { title: string; url: string; text: string }[] }): Promise<BacklinkResult>;
   /** Ordnet vorhandene Beitraege Themenclustern zu, benennt Hauptseiten und fehlende Unterthemen. */
   clusterTopics(input: { site: SiteProfile; portfolio: string; posts: { n: number; title: string; excerpt: string }[]; demand?: string }): Promise<ClusterResult>;
+  /** Leitet aus den Korrekturen des Nutzers an KI-Entwuerfen wiederkehrende Stilregeln ab (Vorschlaege fuer den Stilleitfaden). */
+  learnFromCorrections(input: { site: SiteProfile; corrections: CorrectionInput[] }): Promise<LearnResult>;
   scoutTopics(input: { site: SiteProfile; portfolio: string; existingTitles: string[]; rejectedTitles: string[]; today: string; demand?: string; focus?: string }): Promise<ScoutResult>;
   checkFreshness(input: { site: SiteProfile; post: { title: string; url: string; publishedAt: string; text: string } }): Promise<FreshnessResult>;
   /** Alternative Titel (hoechstens 65 Zeichen) fuer einen fertigen Beitrag. */

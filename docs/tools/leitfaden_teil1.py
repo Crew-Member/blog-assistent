@@ -146,6 +146,20 @@ table(["Gruppe", "Was geprüft wird"], [
     ["Neuester Beitrag", "„noindex“, Canonical-Link, Meta-Description, genau eine H1, Open Graph (Vorschau beim Teilen), strukturierte Daten (Artikel mit Autor sowie Veröffentlichungs- und Änderungsdatum)."],
 ], [3.2, 13.2])
 box("Grenzen", "Die Prüfung sieht nur, was ein Besucher ohne Anmeldung sieht. Hinter Zugangsschutz oder Bot-Prüfungen (z. B. Cloudflare) kann das Ergebnis abweichen. Fehlende Autoren- oder Schema-Daten behebst du in WordPress bzw. Rank Math (Titel &amp; Meta → Beiträge → Schema-Typ „Article“; Benutzerprofil mit Namen und Kurzvita), nicht im Blog-Assistenten.", "warn")
+h2("3.9 Aus meinen Korrekturen lernen")
+para("Jede Korrektur, die du an einem KI-Entwurf machst, ist ein Hinweis auf deinen Stil. Unter <b>Websites → Bearbeiten → Schreibstil und Beitragsaufbau</b> gibt es dafür den Bereich <b>„Aus meinen Korrekturen lernen“</b>:")
+steps([
+    "Das Tool hält beim Fertigstellen eines Entwurfs die KI-Fassung fest. Vergleicht es sie später mit deinem Stand, sieht es, welche Absätze du umformuliert, gestrichen oder ergänzt hast, ob du Titel oder Meta-Description geändert hast und welche Anweisungen du bei „Mit KI nachschärfen“ gegeben hast.",
+    "Ein Klick auf <b>„Korrekturen auswerten“</b> schickt diese Korrekturen (bis zu zehn Beiträge, nur neue) an die KI. Sie schlägt wiederkehrende Stilregeln vor, jeweils mit Beispiel und der Zahl der Beiträge, in denen das Muster auftrat. Kosten: eine Anfrage mit dem leichten Modell, wenige Cent.",
+    "Du hakst die Regeln an, die du übernehmen willst, und klickst auf <b>„Ausgewählte in den Stilleitfaden übernehmen“</b>. Die Regeln werden unter der Überschrift „Gelernte Regeln (aus Korrekturen, Datum)“ an den Leitfaden angehängt, gelten aber erst nach <b>„Speichern“</b> unten im Formular.",
+])
+bullets([
+    "Sachliche Änderungen (Aktenzeichen, Fakten, Beträge) zählen nicht; nur Muster, die sich wiederholen oder in einer allgemeinen Anweisung stecken.",
+    "Schon ausgewertete Beiträge werden nicht erneut ausgewertet, außer du setzt den Haken „Auch bereits ausgewertete einbeziehen“.",
+    "Es werden nur Beiträge berücksichtigt, die nach der Einführung dieser Funktion erstellt wurden: Für ältere Entwürfe fehlt der Vergleichsstand.",
+    "Die Auswertung braucht Material: Je mehr Beiträge du bearbeitest, desto belastbarer die Muster. Nach drei bis fünf bearbeiteten Beiträgen lohnt sich der erste Lauf.",
+])
+box("Grenzen", "Die KI kann ein Muster überbewerten oder falsch deuten. Prüfe jede Regel vor dem Übernehmen und streiche im Leitfaden, was nicht passt. Die Texte deiner Korrekturen gehen zur Auswertung an die Anthropic-API, wie alle Texte im Tool.", "warn")
 page_break()
 
 # ---------------------------------------------------------------- 4

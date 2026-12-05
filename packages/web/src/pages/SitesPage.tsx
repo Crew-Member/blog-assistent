@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { api, type Site, type StyleSample, type VisibilityReport, type WpTestResult } from "../api";
+import { api, type LearnState, type Site, type StyleSample, type VisibilityReport, type WpTestResult } from "../api";
 import { useLoad } from "../hooks";
-import { Chip, EmptyState, Icon, PageHeader, Spinner } from "../ui";
+import { Chip, EmptyState, Icon, PageHeader, Spinner, relTime } from "../ui";
 
 const EMPTY = { name: "", baseUrl: "", language: "de", audience: "", tone: "", styleGuide: "", disclaimer: "", closingHtml: "", closingTargets: "", preferredLinks: "", portfolio: "", gscProperty: "", competitionCheck: true, structureSummary: true, structureFaq: true, imageStyleGuide: "", aiNoticeText: "", labelAiImages: true, wpUsername: "", wpAppPassword: "", clearWpPassword: false };
 
@@ -198,6 +198,91 @@ function VisibilityCheckPanel({ siteId }: { siteId: string }) {
   );
 }
 
+/** Leitet aus deinen Korrekturen an KI-Entwürfen Regelvorschläge für den Stilleitfaden ab. Übernommene Regeln landen im Feld (zum Speichern des Formulars). */
+function CorrectionLearning({ site, current, onApply }: { site: Site; current: string; onApply: (styleGuide: string) => void }) {
+  const state = useLoad(() => api.get<LearnState>(`/api/sites/${site.id}/learn`));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const [message, setMessage] = useState<string>();
+  const [includeLearned, setIncludeLearned] = useState(false);
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const data = state.data;
+  const proposals = data?.proposals ?? [];
+
+  async function run(action: () => Promise<void>) {
+    setBusy(true);
+    setError(undefined);
+    setMessage(undefined);
+    try {
+      await action();
+      await state.reload();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="card stack" style={{ boxShadow: "none" }}>
+      <strong>Aus meinen Korrekturen lernen</strong>
+      <span className="muted">
+        Das Tool vergleicht die KI-Fassung deiner Beiträge mit dem Stand, den du bearbeitet hast (Text, Titel, Meta-Description, Anweisungen an „Mit KI nachschärfen“), und schlägt wiederkehrende Stilregeln vor. Sachliche Änderungen (Aktenzeichen, Fakten) zählen nicht. Nichts wird von selbst geändert: Du wählst Regeln aus, sie werden an den Stilleitfaden angehängt und gelten erst nach „Speichern“. Kosten: eine KI-Anfrage mit dem leichten Modell (wenige Cent).
+      </span>
+      <div className="row">
+        <button
+          type="button"
+          className="secondary"
+          disabled={busy || (!includeLearned && data?.newPosts === 0)}
+          onClick={() => void run(async () => { const r = await api.post<LearnState>(`/api/sites/${site.id}/learn/analyze`, { includeLearned }); setPicked(new Set(r.proposals.map((_, i) => i))); })}
+        >
+          {busy ? <><Spinner /> Werte aus …</> : "Korrekturen auswerten"}
+        </button>
+        <span className="muted">{data ? (data.newPosts > 0 ? `${data.newPosts} Beitrag${data.newPosts === 1 ? "" : "e"} mit neuen Korrekturen` : "Keine neuen Korrekturen") : ""}</span>
+        <label className="row" style={{ flexDirection: "row", gap: 6, flex: "0 0 auto" }}>
+          <input type="checkbox" style={{ width: "auto" }} checked={includeLearned} onChange={(e) => setIncludeLearned(e.target.checked)} />
+          Auch bereits ausgewertete einbeziehen
+        </label>
+      </div>
+      {error && <span className="error">{error}</span>}
+      {message && <span className="ok">{message}</span>}
+      {data?.analyzedAt && <span className="muted">Letzte Auswertung {relTime(data.analyzedAt)}{data.info ? ` – ${data.info}` : ""}</span>}
+      {proposals.length > 0 && (
+        <div className="stack" style={{ gap: 6 }}>
+          <strong>Regelvorschläge</strong>
+          {proposals.map((p, i) => (
+            <label key={i} className="row" style={{ flexDirection: "row", alignItems: "flex-start", gap: 8, flexWrap: "nowrap", color: "inherit" }}>
+              <input type="checkbox" style={{ width: "auto", marginTop: 4 }} checked={picked.has(i)} onChange={(e) => { const next = new Set(picked); if (e.target.checked) next.add(i); else next.delete(i); setPicked(next); }} />
+              <span>
+                <strong>{p.rule}</strong> <span className="muted">(in {p.support} Beitr{p.support === 1 ? "ag" : "ägen"})</span>
+                {p.example && <span className="muted" style={{ display: "block" }}>Beispiel: {p.example}</span>}
+              </span>
+            </label>
+          ))}
+          <div className="row">
+            <button
+              type="button"
+              disabled={busy || picked.size === 0}
+              onClick={() =>
+                void run(async () => {
+                  const lines = proposals.filter((_, i) => picked.has(i)).map((p) => `- ${p.rule}`);
+                  const heading = `Gelernte Regeln (aus Korrekturen, ${new Date().toLocaleDateString("de-DE")}):`;
+                  onApply(`${current.trimEnd()}${current.trim() ? "\n\n" : ""}${heading}\n${lines.join("\n")}`);
+                  await api.post(`/api/sites/${site.id}/learn/dismiss`);
+                  setMessage(`${lines.length} Regel${lines.length === 1 ? "" : "n"} an den Stilleitfaden angehängt. Zum Übernehmen unten „Speichern“ klicken.`);
+                })
+              }
+            >
+              Ausgewählte in den Stilleitfaden übernehmen
+            </button>
+            <button type="button" className="secondary" disabled={busy} onClick={() => void run(async () => { await api.post(`/api/sites/${site.id}/learn/dismiss`); })}>Verwerfen</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** Einklappbarer Abschnitt im Website-Formular. */
 function FormSection({ title, hint, open, children }: { title: string; hint?: string; open?: boolean; children: React.ReactNode }) {
   return (
@@ -253,6 +338,7 @@ function SiteForm({ initial, onSaved, onCancel }: { initial?: Site; onSaved: () 
         <span>Vor dem Schreiben die Top-Ergebnisse zum Suchbegriff auswerten (Zielumfang, Gliederung) <span className="muted">– kostet eine zusätzliche Websuche je Beitrag</span></span>
       </label>
         {initial && <StyleSamples site={initial} onApply={(tone, styleGuide) => setForm({ ...form, tone, styleGuide })} />}
+        {initial && <CorrectionLearning site={initial} current={form.styleGuide} onApply={(styleGuide) => setForm({ ...form, styleGuide })} />}
       </FormSection>
       <FormSection title="Schlussabsatz, Links und Disclaimer" hint="Fester Schlussabsatz, Zielseiten je Kategorie, Wunschlinks, Rechtshinweis">
       <label>Fester Schlussabsatz <span className="muted">(optional, HTML erlaubt: &lt;a&gt;, &lt;strong&gt;, &lt;em&gt;)</span>

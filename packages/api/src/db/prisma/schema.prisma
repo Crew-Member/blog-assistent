@@ -67,6 +67,10 @@ model Site {
   clusterAnalyzedAt DateTime?
   clusterInfo       String    @default("")
   clusters          TopicCluster[]
+  // Vorschlaege aus der Auswertung von Korrekturen: [{ rule, example, support }]
+  learnProposals    Json      @default("[]")
+  learnInfo         String    @default("")
+  learnAnalyzedAt   DateTime?
   // Gewuenschtes Thema/Stichworte fuer einen gezielten Scout-Lauf (wird beim Start des Laufs geleert)
   scoutFocus        String    @default("")
   topicIdeas        TopicIdea[]
@@ -282,6 +286,12 @@ model Post {
   wpPushedAt        DateTime?
   // Gesetzt, wenn der Beitrag den veroeffentlichten Originalbeitrag ersetzt hat (wpPostId zeigt dann auf das Original).
   wpReplacedAt      DateTime?
+  // Stand des Entwurfs, wie ihn die KI geliefert hat (Titel, Meta-Description, Auszug, Text): Grundlage fuer "Lernen aus Korrekturen"
+  originalFields    Json?
+  // Anweisungen, die der Nutzer der KI-Nachschaerfung gegeben hat
+  refineLog         Json       @default("[]")
+  // Wann die Korrekturen dieses Beitrags zuletzt ausgewertet wurden
+  learnedAt         DateTime?
   image             PostImage?
   createdAt         DateTime   @default(now())
   updatedAt         DateTime   @updatedAt

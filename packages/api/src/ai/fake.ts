@@ -1,4 +1,4 @@
-import type { ClusterResult, CompetitionInsights, CompetitorPage, FreshnessResult, ScoutResult, BacklinkResult, TitleSuggestions, RefineResult, DraftInput, AiDocument, CategoryOption, CategorySuggestion, ImagePlan, AiService, DraftResult, FactCheckResult, ResearchResult, SiteProfile, StyleDerivation, StyleSampleInput, TopicProposal } from "./types.js";
+import type { ClusterResult, LearnResult, CompetitionInsights, CompetitorPage, FreshnessResult, ScoutResult, BacklinkResult, TitleSuggestions, RefineResult, DraftInput, AiDocument, CategoryOption, CategorySuggestion, ImagePlan, AiService, DraftResult, FactCheckResult, ResearchResult, SiteProfile, StyleDerivation, StyleSampleInput, TopicProposal } from "./types.js";
 
 /** Platzhalter-Implementierung ohne API-Aufrufe - fuer Tests und zum Ausprobieren der Oberflaeche. */
 export class FakeAiService implements AiService {
@@ -73,6 +73,11 @@ export class FakeAiService implements AiService {
       ],
       unassigned: [],
     };
+  }
+
+  async learnFromCorrections(input: { corrections: { changes: unknown[]; instructions: string[] }[] }): Promise<LearnResult> {
+    const any = input.corrections.some((c) => c.changes.length > 0 || c.instructions.length > 0);
+    return { rules: any ? [{ rule: "Platzhalter-Regel aus Korrekturen.", example: "vorher -> nachher", support: input.corrections.length }] : [] };
   }
 
   async scoutTopics(input: { portfolio: string; focus?: string }): Promise<ScoutResult> {

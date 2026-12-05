@@ -730,3 +730,25 @@ describe("buildClusterRows", () => {
     expect(rows[1]!.pillarUrl).toBe("");
   });
 });
+
+describe("Lernen aus Korrekturen: Vergleich", () => {
+  it("zerlegt HTML in Blöcke ohne Fußzeile und findet Ersetzungen, Streichungen und Ergänzungen", async () => {
+    const { htmlBlocks, diffBlocks, correctionsOf, hasCorrections } = await import("./corrections.js");
+    const original = "<h2>Das Wichtigste in Kürze</h2><p>Es ist grundsätzlich so, dass Arbeitgeber verpflichtet sind, Urlaub zu gewähren.</p><p>Absatz bleibt.</p><p>Wird gestrichen.</p><p><em>Stand: 01.01.2026. Disclaimer</em></p>";
+    const final = "<h2>Das Wichtigste in Kürze</h2><p>Arbeitgeber müssen Urlaub gewähren.</p><p>Absatz bleibt.</p><h2>Neu</h2><p><em>Stand: 02.02.2026. Anderer Disclaimer</em></p>";
+    expect(htmlBlocks(original)).toEqual(["Das Wichtigste in Kürze", "Es ist grundsätzlich so, dass Arbeitgeber verpflichtet sind, Urlaub zu gewähren.", "Absatz bleibt.", "Wird gestrichen."]);
+    const changes = diffBlocks(htmlBlocks(original), htmlBlocks(final));
+    expect(changes).toContainEqual({ kind: "replaced", before: "Es ist grundsätzlich so, dass Arbeitgeber verpflichtet sind, Urlaub zu gewähren.", after: "Arbeitgeber müssen Urlaub gewähren." });
+    expect(changes).toContainEqual({ kind: "removed", before: "Wird gestrichen." });
+    expect(changes).toContainEqual({ kind: "added", after: "Neu" });
+    expect(changes.some((c) => c.before === "Absatz bleibt." || c.after === "Absatz bleibt.")).toBe(false);
+
+    const c = correctionsOf("T", { title: "Alt", metaDescription: "m", excerpt: "", contentHtml: original }, { title: "Neu", metaDescription: "m", excerpt: "", contentHtml: final }, ["Einstieg kürzer"]);
+    expect(c.titleChange).toEqual({ before: "Alt", after: "Neu" });
+    expect(c.metaChange).toBeUndefined();
+    expect(c.changes[0]?.kind).toBe("replaced");
+    expect(hasCorrections(c)).toBe(true);
+    const same = correctionsOf("T", { title: "A", metaDescription: "m", excerpt: "", contentHtml: original }, { title: "A", metaDescription: "m", excerpt: "", contentHtml: original }, []);
+    expect(hasCorrections(same)).toBe(false);
+  });
+});

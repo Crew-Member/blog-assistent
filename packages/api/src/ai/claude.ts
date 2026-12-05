@@ -2,7 +2,7 @@ import { z } from "zod";
 import Anthropic from "@anthropic-ai/sdk";
 import { recordUsage } from "../lib/usage.js";
 import { castPeople } from "../lib/casting.js";
-import { COMPETITOR_SEARCH_SYSTEM, COMPETITION_SYSTEM, competitionBlock, RADAR_JUDGE_SYSTEM, RADAR_SEARCH_SYSTEM, CLUSTER_SYSTEM, SCOUT_FOCUS_NOTE, SCOUT_JUDGE_SYSTEM, SCOUT_SEARCH_SYSTEM, BACKLINK_SYSTEM, TITLES_SYSTEM, REFINE_SYSTEM, internalLinksBlock, REVISE_SYSTEM, relatedPostsBlock, revisionBlock, structureBlock, ANALYZE_SYSTEM, CATEGORY_SYSTEM, DRAFT_SYSTEM, IMAGE_PLAN_SYSTEM, FACTCHECK_SYSTEM, RESEARCH_SYSTEM, STYLE_SYSTEM, siteBlock, styleSamplesBlock, topicBlock } from "./prompts.js";
+import { COMPETITOR_SEARCH_SYSTEM, COMPETITION_SYSTEM, competitionBlock, RADAR_JUDGE_SYSTEM, RADAR_SEARCH_SYSTEM, CLUSTER_SYSTEM, LEARN_SYSTEM, SCOUT_FOCUS_NOTE, SCOUT_JUDGE_SYSTEM, SCOUT_SEARCH_SYSTEM, BACKLINK_SYSTEM, TITLES_SYSTEM, REFINE_SYSTEM, internalLinksBlock, REVISE_SYSTEM, relatedPostsBlock, revisionBlock, structureBlock, ANALYZE_SYSTEM, CATEGORY_SYSTEM, DRAFT_SYSTEM, IMAGE_PLAN_SYSTEM, FACTCHECK_SYSTEM, RESEARCH_SYSTEM, STYLE_SYSTEM, siteBlock, styleSamplesBlock, topicBlock } from "./prompts.js";
 import {
   analyzeResultSchema,
   categorySuggestionSchema,
@@ -28,6 +28,9 @@ import {
   type ScoutResult,
   type ClusterResult,
   clusterResultSchema,
+  type CorrectionInput,
+  type LearnResult,
+  learnResultSchema,
   type BacklinkResult,
   type CompetitionInsights,
   type CompetitorPage,
@@ -63,7 +66,7 @@ export interface ClaudeOptions {
 }
 
 /** Schritte, die ohne Qualitaetsverlust mit einem kleineren Modell und weniger Denktiefe laufen koennen. */
-const LIGHT_STEPS = new Set(["competition_search", "competition", "titles", "categories", "style", "radar_search", "radar", "scout_search", "scout", "backlinks", "clusters"]);
+const LIGHT_STEPS = new Set(["competition_search", "competition", "titles", "categories", "style", "radar_search", "radar", "scout_search", "scout", "backlinks", "clusters", "learn"]);
 
 const MAX_CONTINUATIONS = 5;
 
@@ -194,6 +197,18 @@ const CLUSTER_SCHEMA = {
     unassigned: { type: "array", items: { type: "integer" } },
   },
   required: ["clusters", "unassigned"],
+  additionalProperties: false,
+} as const;
+
+const LEARN_SCHEMA = {
+  type: "object",
+  properties: {
+    rules: {
+      type: "array",
+      items: { type: "object", properties: { rule: { type: "string" }, example: { type: "string" }, support: { type: "integer" } }, required: ["rule", "example", "support"], additionalProperties: false },
+    },
+  },
+  required: ["rules"],
   additionalProperties: false,
 } as const;
 
@@ -341,7 +356,7 @@ function stepOf(system: string): string {
   const table: [string, string][] = [
     [ANALYZE_SYSTEM, "analyze"], [RESEARCH_SYSTEM, "research"], [COMPETITOR_SEARCH_SYSTEM, "competition_search"], [COMPETITION_SYSTEM, "competition"],
     [DRAFT_SYSTEM, "draft"], [REVISE_SYSTEM, "draft"], [FACTCHECK_SYSTEM, "factcheck"], [REFINE_SYSTEM, "refine"], [TITLES_SYSTEM, "titles"],
-    [IMAGE_PLAN_SYSTEM, "image_plan"], [CATEGORY_SYSTEM, "categories"], [STYLE_SYSTEM, "style"], [RADAR_SEARCH_SYSTEM, "radar_search"], [RADAR_JUDGE_SYSTEM, "radar"], [SCOUT_SEARCH_SYSTEM, "scout_search"], [SCOUT_JUDGE_SYSTEM, "scout"], [BACKLINK_SYSTEM, "backlinks"], [CLUSTER_SYSTEM, "clusters"],
+    [IMAGE_PLAN_SYSTEM, "image_plan"], [CATEGORY_SYSTEM, "categories"], [STYLE_SYSTEM, "style"], [RADAR_SEARCH_SYSTEM, "radar_search"], [RADAR_JUDGE_SYSTEM, "radar"], [SCOUT_SEARCH_SYSTEM, "scout_search"], [SCOUT_JUDGE_SYSTEM, "scout"], [BACKLINK_SYSTEM, "backlinks"], [CLUSTER_SYSTEM, "clusters"], [LEARN_SYSTEM, "learn"],
   ];
   return table.find(([prompt]) => system.startsWith(prompt))?.[1] ?? "other";
 }
@@ -552,6 +567,26 @@ export class ClaudeAiService implements AiService {
       },
     ];
     return this.structured(CLUSTER_SYSTEM, content, CLUSTER_SCHEMA, (v) => clusterResultSchema.parse(v));
+  }
+
+  async learnFromCorrections(input: { site: SiteProfile; corrections: CorrectionInput[] }): Promise<LearnResult> {
+    const blocks = input.corrections.map((c, i) =>
+      [
+        `Beitrag ${i + 1}: ${c.title}`,
+        c.titleChange ? `Titel: "${c.titleChange.before}" -> "${c.titleChange.after}"` : "",
+        c.metaChange ? `Meta-Description: "${c.metaChange.before}" -> "${c.metaChange.after}"` : "",
+        c.instructions.length ? `Anweisungen an die KI-Nachschaerfung:\n${c.instructions.map((x) => `- ${x}`).join("\n")}` : "",
+        c.changes.length
+          ? `Geaenderte Absaetze:\n${c.changes.map((x) => (x.kind === "replaced" ? `- vorher: ${x.before}\n  nachher: ${x.after}` : x.kind === "removed" ? `- gestrichen: ${x.before}` : `- ergaenzt: ${x.after}`)).join("\n")}`
+          : "",
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    );
+    const content: Anthropic.ContentBlockParam[] = [
+      { type: "text", text: [siteBlock(input.site), `Bisheriger Stilleitfaden:\n${input.site.styleGuide || "(leer)"}`, `Korrekturen des Redakteurs:\n\n${blocks.join("\n\n")}`, "Leite jetzt die Stilregeln ab."].join("\n\n") },
+    ];
+    return this.structured(LEARN_SYSTEM, content, LEARN_SCHEMA, (v) => learnResultSchema.parse(v));
   }
 
   async checkFreshness(input: { site: SiteProfile; post: { title: string; url: string; publishedAt: string; text: string } }): Promise<FreshnessResult> {

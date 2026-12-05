@@ -294,6 +294,55 @@ describe.skipIf(!hasDb)("API + Pipeline (mit Postgres)", () => {
     expect((await app.inject({ method: "POST", url: "/api/sites/gibtsnicht/clusters/analyze", headers: { cookie } })).statusCode).toBe(404);
   });
 
+  it("Lernen aus Korrekturen: wertet Abweichungen von der KI-Fassung aus, schlaegt Regeln vor und merkt ausgewertete Beitraege", async () => {
+    const seen: { titles: string[]; changes: number; instructions: string[] }[] = [];
+    const base = new FakeAiService();
+    await setup(fakeWith({
+      learnFromCorrections: async (input) => {
+        seen.push({ titles: input.corrections.map((c) => c.title), changes: input.corrections.reduce((n, c) => n + c.changes.length, 0), instructions: input.corrections.flatMap((c) => c.instructions) });
+        return base.learnFromCorrections(input);
+      },
+    }));
+    const siteId = await createSite();
+    const makePost = async () => {
+      const up = multipart([{ name: "mail.eml", type: "message/rfc822", content: "From: a@b.de\r\nSubject: X\r\nContent-Type: text/plain\r\n\r\nInhalt." }]);
+      const submissionId = (await app.inject({ method: "POST", url: `/api/sites/${siteId}/submissions`, payload: up.payload, headers: up.headers })).json().id as string;
+      await worker.tick();
+      const detail = (await app.inject({ method: "GET", url: `/api/submissions/${submissionId}`, headers: { cookie } })).json();
+      const post = (await app.inject({ method: "POST", url: `/api/topics/${detail.topics[0].id}/posts`, headers: { cookie } })).json();
+      await worker.tick();
+      return post.id as string;
+    };
+    const learn = async (body: object = {}) => app.inject({ method: "POST", url: `/api/sites/${siteId}/learn/analyze`, headers: { cookie }, payload: body });
+
+    const id = await makePost();
+    const stateOf = async () => (await app.inject({ method: "GET", url: `/api/sites/${siteId}/learn`, headers: { cookie } })).json();
+    // Unveraendert: keine Korrekturen
+    expect((await stateOf()).newPosts).toBe(0);
+    expect((await learn()).statusCode).toBe(409);
+
+    // Nutzer aendert Text und Titel; ausserdem eine Nachschaerfung mit Anweisung
+    const post = (await app.inject({ method: "GET", url: `/api/posts/${id}`, headers: { cookie } })).json();
+    const edited = String(post.contentHtml).replace(/<p>[\s\S]*?<\/p>/, "<p>Ganz anders formulierter Einstieg des Redakteurs.</p>");
+    expect((await app.inject({ method: "PUT", url: `/api/posts/${id}`, headers: { cookie }, payload: { title: "Neuer Titel vom Redakteur", contentHtml: edited } })).statusCode).toBe(200);
+    expect((await stateOf()).newPosts).toBe(1);
+
+    const run = await learn();
+    expect(run.statusCode).toBe(200);
+    expect(run.json().proposals[0]).toMatchObject({ rule: "Platzhalter-Regel aus Korrekturen." });
+    expect(run.json().newPosts).toBe(0);
+    expect(seen[0]?.titles).toEqual(["Neuer Titel vom Redakteur"]);
+    expect(seen[0]?.changes).toBeGreaterThan(0);
+    // schon ausgewertet: ohne Haken keine neuen Korrekturen, mit Haken erneut
+    expect((await learn()).statusCode).toBe(409);
+    expect((await learn({ includeLearned: true })).statusCode).toBe(200);
+    expect(seen).toHaveLength(2);
+    // Verwerfen leert die Vorschlaege
+    await app.inject({ method: "POST", url: `/api/sites/${siteId}/learn/dismiss`, headers: { cookie } });
+    expect((await stateOf()).proposals).toEqual([]);
+    expect((await app.inject({ method: "GET", url: "/api/sites/gibtsnicht/learn", headers: { cookie } })).statusCode).toBe(404);
+  });
+
   it("uebergibt PDF als Base64 und Mails als Text an die KI", async () => {
     const seen: { kind: string; hasBase64: boolean; text?: string }[] = [];
     await setup(

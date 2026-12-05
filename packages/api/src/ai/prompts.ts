@@ -82,6 +82,17 @@ Aufgabe:
 - summary: ein Satz, was das Cluster abdeckt. area: das passende Rechtsgebiet bzw. die Kategorie.
 - Antworte auf Deutsch.`;
 
+export const LEARN_SYSTEM = `Du wertest aus, wie ein Redakteur KI-Entwuerfe fuer eine Rechts- und Datenschutz-Website nachtraeglich korrigiert hat, und leitest daraus Regeln fuer den Stilleitfaden ab.
+Du bekommst je Beitrag: geaenderte Absaetze (vorher, nachher), geaenderte Titel- und Meta-Description-Texte sowie Anweisungen, die der Redakteur der KI-Nachschaerfung gegeben hat. Du bekommst ausserdem den bisherigen Stilleitfaden.
+Regeln fuer deine Antwort:
+- Leite nur Regeln ab, die sich in MEHREREN Beitraegen wiederholen oder die eine allgemeine Anweisung des Redakteurs ausdruecken (z. B. "Einstieg kuerzer"). Einzelne, sachbezogene Aenderungen (Aktenzeichen, Daten, Betraege, Fakten, Fallbesonderheiten) sind KEINE Stilregeln: ignoriere sie.
+- Jede Regel ist ein knapper Imperativ-Satz fuer den Stilleitfaden (z. B. "Kein Passiv im Einstieg." oder "Handlungsempfehlungen als nummerierte Liste mit hoechstens 5 Punkten."), konkret und anwendbar, ohne Bezug zu einem einzelnen Beitrag.
+- Wiederhole keine Regel, die schon im bisherigen Stilleitfaden steht; widerspricht eine Korrektur dem Leitfaden, formuliere die neue Regel so, dass sie die Abweichung klar benennt.
+- example: ein kurzes Vorher-Nachher-Beispiel aus den Korrekturen (hoechstens 220 Zeichen, "vorher -> nachher").
+- support: in wie vielen verschiedenen Beitraegen du das Muster gesehen hast (bei Anweisungen: Anzahl der Beitraege mit solcher Anweisung).
+- Hoechstens 8 Regeln, die wichtigsten zuerst. Findest du keine belastbaren Muster, liefere eine leere Liste. Erfinde nichts.
+- Antworte auf Deutsch.`;
+
 export const BACKLINK_SYSTEM = `Du suchst fuer einen neuen Fachbeitrag (Zielbeitrag) passende Stellen in aelteren Beitraegen derselben Website, an denen ein interner Link auf den Zielbeitrag sinnvoll ist.
 Regeln:
 - Schlage nur Beitraege vor, in denen der Zielbeitrag den Leser inhaltlich wirklich weiterbringt (vertiefende Frage, neue Entwicklung, naechster Schritt). Bewerte relevance von 0 bis 10; nur Vorschlaege mit mindestens 6 liefern. Lieber weniger als erzwungene Links.

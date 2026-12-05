@@ -329,7 +329,7 @@ async function generatePostRun(deps: PipelineDeps, postId: string): Promise<void
     };
 
     const research: ResearchResult = await ai.research({ site, topic, narrow: Boolean(post.revisionSource) });
-    await prisma.post.update({ where: { id: postId }, data: { status: "DRAFTING", researchNotes: research.notes, factCheck: Prisma.DbNull, competition: Prisma.DbNull } });
+    await prisma.post.update({ where: { id: postId }, data: { status: "DRAFTING", researchNotes: research.notes, factCheck: Prisma.DbNull, competition: Prisma.DbNull, originalFields: Prisma.DbNull, refineLog: [], learnedAt: null } });
 
     const styleSamples = post.site.styleSamples.map((s) => ({ title: s.title, text: s.text }));
     const rev = post.revisionSource as { wpPostId?: number; title?: string; url?: string; html?: string; instructions?: string; publishedAt?: string } | null;
@@ -453,6 +453,9 @@ async function generatePostRun(deps: PipelineDeps, postId: string): Promise<void
       const stored: StoredFactCheck = { status: "skipped", summary: "Der Faktencheck konnte nicht durchgeführt werden – der Entwurf ist ungeprüft.", issues: [], references: [], ranAt: new Date().toISOString(), error: errorMessage(error) };
       await prisma.post.update({ where: { id: postId }, data: { status: "DRAFT_READY", error: null, factCheck: stored as unknown as Prisma.InputJsonValue } });
     }
+    // Stand der KI-Fassung festhalten: Spaeter zeigt der Vergleich mit dem Endstand, was der Nutzer korrigiert hat ("Lernen aus Korrekturen").
+    const ready = await prisma.post.findUnique({ where: { id: postId }, select: { title: true, metaDescription: true, excerpt: true, contentHtml: true } });
+    if (ready) await prisma.post.update({ where: { id: postId }, data: { originalFields: ready as unknown as Prisma.InputJsonValue } });
   } catch (error) {
     await prisma.post.update({ where: { id: postId }, data: { status: "FAILED", error: errorMessage(error) } });
   }

@@ -53,6 +53,7 @@ export const STEP_LABELS: Record<string, string> = {
   scout: "Themen-Scout: Auswahl",
   backlinks: "Rückwärts-Verlinkung",
   clusters: "Themencluster",
+  learn: "Lernen aus Korrekturen",
 };
 
 export function costOf(entry: UsageEntry, prices: Prices): number {

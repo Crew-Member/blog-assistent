@@ -8,7 +8,7 @@ import fastifyCookie from "@fastify/cookie";
 import fastifyMultipart from "@fastify/multipart";
 import fastifyStatic from "@fastify/static";
 import Fastify, { type FastifyInstance } from "fastify";
-import type { PrismaClient } from "@prisma/client";
+import { Prisma, type PrismaClient } from "@prisma/client";
 import { z } from "zod";
 import type { AiService } from "./ai/types.js";
 import type { Config } from "./config.js";
@@ -23,6 +23,7 @@ import { escapeHtml } from "./lib/html.js";
 import { urlsIn } from "./lib/sources.js";
 import { checkSiteVisibility } from "./lib/visibility.js";
 import { analyzeClusters, type ClusterGap } from "./clusters.js";
+import { correctionsOf, hasCorrections, type PostSnapshot } from "./lib/corrections.js";
 import { autoLinkNorms } from "./lib/norms.js";
 import type { SearchConsole } from "./lib/gsc.js";
 import { keywordInText, seoChecks } from "./lib/seo.js";
@@ -757,6 +758,61 @@ export function buildServer({ config, prisma, storage, ai, images, fetcher, sear
     return reply.code(201).send(idea);
   });
 
+  // --- Lernen aus Korrekturen ------------------------------------------------
+  const learnState = async (siteId: string) => {
+    const site = await prisma.site.findUnique({ where: { id: siteId }, select: { learnProposals: true, learnInfo: true, learnAnalyzedAt: true } });
+    if (!site) return undefined;
+    const { corrections } = await collectCorrections(siteId, false);
+    return { proposals: Array.isArray(site.learnProposals) ? site.learnProposals : [], info: site.learnInfo, analyzedAt: site.learnAnalyzedAt, newPosts: corrections.length };
+  };
+
+  /** Beitraege der Website mit Korrekturen (Endstand weicht von der KI-Fassung ab oder Nachschaerfungs-Anweisungen vorhanden), neueste zuerst. */
+  async function collectCorrections(siteId: string, includeLearned: boolean) {
+    const posts = await prisma.post.findMany({ where: { siteId, status: "DRAFT_READY", originalFields: { not: Prisma.DbNull }, ...(includeLearned ? {} : { learnedAt: null }) }, orderBy: { updatedAt: "desc" }, take: 25 });
+    const picked: { id: string; correction: ReturnType<typeof correctionsOf> }[] = [];
+    for (const p of posts) {
+      const original = p.originalFields as unknown as PostSnapshot;
+      const log = (Array.isArray(p.refineLog) ? p.refineLog : []).filter((x): x is string => typeof x === "string");
+      const correction = correctionsOf(p.title ?? "(ohne Titel)", original, { title: p.title, metaDescription: p.metaDescription, excerpt: p.excerpt, contentHtml: p.contentHtml }, log);
+      if (hasCorrections(correction)) picked.push({ id: p.id, correction });
+    }
+    const top = picked.slice(0, 10);
+    return { corrections: top.map((x) => x.correction), postIds: top.map((x) => x.id) };
+  }
+
+  app.get<{ Params: { id: string } }>("/api/sites/:id/learn", async (request, reply) => {
+    const state = await learnState(request.params.id);
+    return state ?? reply.code(404).send({ error: "Website nicht gefunden" });
+  });
+
+  app.post<{ Params: { id: string } }>("/api/sites/:id/learn/analyze", async (request, reply) => {
+    const body = z.object({ includeLearned: z.boolean().default(false) }).safeParse(request.body ?? {});
+    if (!body.success) return reply.code(400).send({ error: "Ungültige Eingabe" });
+    const site = await prisma.site.findUnique({ where: { id: request.params.id } });
+    if (!site) return reply.code(404).send({ error: "Website nicht gefunden" });
+    const { corrections, postIds } = await collectCorrections(site.id, body.data.includeLearned);
+    if (corrections.length === 0) return reply.code(409).send({ error: body.data.includeLearned ? "Zu den Beiträgen dieser Website liegen keine Korrekturen vor (Entwürfe, die du nicht verändert hast, zählen nicht)." : "Keine neuen Korrekturen gefunden. Neue Beiträge müssen erst von dir bearbeitet werden; bereits ausgewertete lassen sich mit „Auch bereits ausgewertete einbeziehen“ erneut prüfen." });
+    useUsageContext({ siteId: site.id });
+    let result;
+    try {
+      result = await ai.learnFromCorrections({ site: { name: site.name, language: site.language, audience: site.audience, tone: site.tone, styleGuide: site.styleGuide }, corrections });
+    } catch (error) {
+      return reply.code(502).send({ error: `Die Auswertung ist fehlgeschlagen: ${explainAiError(error)}` });
+    }
+    const rules = result.rules.map((r) => ({ rule: r.rule.trim().slice(0, 300), example: r.example.trim().slice(0, 240), support: Math.max(1, r.support) })).filter((r) => r.rule);
+    const info = `${corrections.length} Beiträge mit Korrekturen ausgewertet, ${rules.length} Regelvorschläge${rules.length === 0 ? " (keine belastbaren Muster)" : ""}.`;
+    await prisma.$transaction([
+      prisma.site.update({ where: { id: site.id }, data: { learnProposals: rules, learnInfo: info, learnAnalyzedAt: new Date() } }),
+      prisma.post.updateMany({ where: { id: { in: postIds } }, data: { learnedAt: new Date() } }),
+    ]);
+    return learnState(site.id);
+  });
+
+  app.post<{ Params: { id: string } }>("/api/sites/:id/learn/dismiss", async (request, reply) => {
+    const { count } = await prisma.site.updateMany({ where: { id: request.params.id }, data: { learnProposals: [] } });
+    return count ? { ok: true } : reply.code(404).send({ error: "Website nicht gefunden" });
+  });
+
   // --- Themencluster ---------------------------------------------------------
   const clusterState = async (siteId: string) => {
     const site = await prisma.site.findUnique({ where: { id: siteId }, select: { clusterAnalyzedAt: true, clusterInfo: true, baseUrl: true, portfolio: true } });
@@ -1055,7 +1111,8 @@ export function buildServer({ config, prisma, storage, ai, images, fetcher, sear
     });
     const html = applyLinkPolicy(unwrapLinksNotIn(sanitizePostHtml(result.contentHtml), existing), post.site.baseUrl, existing, { generalAllowed: existing, blockedHosts: competitorHosts, blockedUrls: selfUrls(post.site.baseUrl, post.revisionSource as { url?: string; wpPostId?: number } | null) });
     if (html.length < current.length * 0.3) return reply.code(422).send({ error: "Die KI hat den Text stark gekürzt – die Änderung wurde nicht übernommen. Bitte die Anweisung genauer fassen." });
-    await prisma.post.update({ where: { id: post.id }, data: { previousContentHtml: post.contentHtml, contentHtml: `${sanitizePostHtml(autoLinkNorms(html))}${footer}` } });
+    const log = (Array.isArray(post.refineLog) ? post.refineLog : []).filter((x): x is string => typeof x === "string");
+    await prisma.post.update({ where: { id: post.id }, data: { previousContentHtml: post.contentHtml, contentHtml: `${sanitizePostHtml(autoLinkNorms(html))}${footer}`, refineLog: [...log, body.data.instruction.slice(0, 300)].slice(-20) } });
     return { note: result.note };
   });
 

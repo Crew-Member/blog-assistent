@@ -422,3 +422,16 @@ export interface ClusterState {
   canAnalyze: boolean;
   clusters: TopicClusterItem[];
 }
+
+export interface LearnProposal {
+  rule: string;
+  example: string;
+  support: number;
+}
+
+export interface LearnState {
+  proposals: LearnProposal[];
+  info: string;
+  analyzedAt: string | null;
+  newPosts: number;
+}
