@@ -169,6 +169,10 @@ Bei Überarbeitungen vergleicht das Tool die obersten Blöcke (p, Überschriften
 - **Ergebnisse je Beitrag:** Einblendungen, Klicks und Position vier bis acht Wochen nach Veröffentlichung, Markierung von Beiträgen, die nachlegen sollen (sobald genug neue Beiträge online sind).
 - **Nachträgliches Umschalten „KI-generiert“** für hochgeladene Beitragsbilder in der Oberfläche.
 
+### Eigenen Text übernehmen
+
+Startseite → „Eigenen Text übernehmen“ (`POST /api/sites/:siteId/own-posts`, multipart: `file` (.md/.markdown/.txt/.html/.docx) oder `text`, optional `title`, `focusKeyword`). Der Text wird in bereinigtes Beitrags-HTML umgesetzt (`lib/owntext.ts`: Markdown über `marked`, Word über `mammoth`; erste H1 = Titel, weitere h1 → h2, h4 und tiefer → h3), als Unterlage gespeichert und als Beitrag mit `source = "own"` angelegt. Der Worker ruft statt Recherche, Entwurf und Faktencheck nur `seoForText` auf (leichtes Modell, Schritt „SEO-Angaben zu eigenem Text“): Titel (unverändert, wenn er passt), Meta-Description, Fokus-Keyword (kommt im Text vor), Slug, Auszug, Schlagwörter und Hinweise zur Auffindbarkeit (Recherchenotizen). Der Text selbst bleibt wie geschrieben; Schlussabsatz, Stand-Zeile, Disclaimer und Normlinks fügt das System wie üblich an. Faktencheck: „nicht durchgeführt“. „Neu erstellen“ baut den Beitrag aus dem gespeicherten Originaltext neu. Migration `20261230120000_eigener_text`, neue Abhängigkeit `marked`.
+
 ### Normlinks (DSGVO, BDSG)
 
 Beim Erstellen und bei der KI-Nachschärfung verlinkt das Tool Verweise wie „Art. 6 Abs. 1 lit. f DSGVO“ oder „§ 26 BDSG“ automatisch auf dsgvo-online.net (`/dsgvo/art-6-dsgvo/`, `/bdsg/26-bdsg/`). Es wird nur die erste Fundstelle je Norm verlinkt, nicht in Überschriften; vorhandene Links, die nur aus einer solchen Norm bestehen, werden auf dsgvo-online.net umgestellt. Normlinks zählen nicht gegen die Obergrenze externer Links. Bereits gespeicherte Beiträge bleiben unverändert.

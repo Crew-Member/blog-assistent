@@ -24,6 +24,7 @@ import { urlsIn } from "./lib/sources.js";
 import { checkSiteVisibility } from "./lib/visibility.js";
 import { analyzeClusters, type ClusterGap } from "./clusters.js";
 import { findSimilar } from "./lib/similar.js";
+import { ownFormat, ownTextToHtml } from "./lib/owntext.js";
 import { correctionsOf, hasCorrections, type PostSnapshot } from "./lib/corrections.js";
 import { autoLinkNorms } from "./lib/norms.js";
 import type { SearchConsole } from "./lib/gsc.js";
@@ -837,6 +838,53 @@ export function buildServer({ config, prisma, storage, ai, images, fetcher, sear
   app.post<{ Params: { id: string } }>("/api/sites/:id/learn/dismiss", async (request, reply) => {
     const { count } = await prisma.site.updateMany({ where: { id: request.params.id }, data: { learnProposals: [] } });
     return count ? { ok: true } : reply.code(404).send({ error: "Website nicht gefunden" });
+  });
+
+  // --- Eigener Text: fertigen Text uebernehmen, KI ergaenzt nur die SEO-Angaben ------
+  app.post<{ Params: { siteId: string } }>("/api/sites/:siteId/own-posts", async (request, reply) => {
+    const site = await prisma.site.findUnique({ where: { id: request.params.siteId }, select: { id: true } });
+    if (!site) return reply.code(404).send({ error: "Website nicht gefunden" });
+    let text = "";
+    let title = "";
+    let keyword = "";
+    let file: { filename: string; data: Buffer } | undefined;
+    try {
+      for await (const part of request.parts()) {
+        if (part.type === "field") {
+          const value = typeof part.value === "string" ? part.value : "";
+          if (part.fieldname === "text") text = value.slice(0, 300_000);
+          else if (part.fieldname === "title") title = value.trim().slice(0, 200);
+          else if (part.fieldname === "focusKeyword") keyword = value.trim().slice(0, 120);
+        } else if (part.fieldname === "file") {
+          file = { filename: part.filename, data: await part.toBuffer() };
+        }
+      }
+    } catch (error) {
+      if ((error as { code?: string }).code === "FST_REQ_FILE_TOO_LARGE") return reply.code(413).send({ error: "Datei ist groesser als 25 MB" });
+      throw error;
+    }
+    if (!file && !text.trim()) return reply.code(400).send({ error: "Bitte einen Text einfügen oder eine Datei (Markdown, Word, HTML, Text) wählen." });
+    const ext = (file?.filename ?? "").toLowerCase().split(".").pop() ?? "";
+    if (file && !["md", "markdown", "txt", "html", "htm", "docx"].includes(ext)) return reply.code(400).send({ error: "Dateityp nicht unterstützt. Erlaubt: .md, .txt, .html, .docx." });
+    let parsed;
+    try {
+      const raw = file && ext !== "docx" ? file.data.toString("utf8") : text;
+      parsed = await ownTextToHtml({ format: ownFormat(file?.filename, raw), ...(file?.filename && ext === "docx" ? { docx: file.data } : { text: raw }) });
+    } catch (error) {
+      return reply.code(400).send({ error: `Der Text konnte nicht gelesen werden: ${error instanceof Error ? error.message : String(error)}` });
+    }
+    const plain = stripHtml(parsed.html);
+    if (plain.length < 300) return reply.code(400).send({ error: "Der Text ist zu kurz für einen Beitrag (mindestens etwa 300 Zeichen)." });
+    const finalTitle = (title || parsed.title || plain.slice(0, 80)).slice(0, 200);
+    const post = await prisma.$transaction(async (tx) => {
+      const submission = await tx.submission.create({ data: { siteId: site.id, note: `Eigener Text: ${finalTitle}`.slice(0, 300), status: "ANALYZED" } });
+      await tx.document.create({
+        data: { submissionId: submission.id, filename: (file?.filename ?? "Eigener Text").slice(0, 255), mimeType: "text/html", sizeBytes: Buffer.byteLength(parsed.html), storageKey: await storage.save(Buffer.from(parsed.html, "utf8")), extractedText: parsed.html },
+      });
+      const topic = await tx.topic.create({ data: { submissionId: submission.id, title: finalTitle, angle: "Eigener Text des Autors", summary: plain.slice(0, 600), keyFacts: [], keywords: keyword ? [keyword] : [] } });
+      return tx.post.create({ data: { siteId: site.id, topicId: topic.id, source: "own", title: finalTitle } });
+    });
+    return reply.code(201).send({ id: post.id });
   });
 
   // --- Themencluster ---------------------------------------------------------

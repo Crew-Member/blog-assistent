@@ -371,6 +371,51 @@ describe.skipIf(!hasDb)("API + Pipeline (mit Postgres)", () => {
     expect((await app.inject({ method: "GET", url: `/api/sites/${noUrl}/ideas/similar`, headers: { cookie } })).json().available).toBe(false);
   });
 
+  it("Eigener Text: wird unveraendert uebernommen, KI ergaenzt nur die SEO-Angaben (kein Entwurf, keine Recherche)", async () => {
+    const calls = { draft: 0, research: 0, factCheck: 0, seo: 0 };
+    const base = new FakeAiService();
+    let seoInput = "";
+    await setup(fakeWith({
+      draft: async (i) => { calls.draft++; return base.draft(i); },
+      research: async (i) => { calls.research++; return base.research(i); },
+      factCheck: async (i) => { calls.factCheck++; return base.factCheck(i); },
+      seoForText: async (i) => { calls.seo++; seoInput = i.text; return { title: "Datenschutz ohne Datenschutzbeauftragten: Was gilt", slug: "datenschutz-ohne-datenschutzbeauftragten", metaDescription: "Was Unternehmen jetzt organisieren müssen.", focusKeyword: "Datenschutz ohne Datenschutzbeauftragten", secondaryKeywords: ["Benennungspflicht"], excerpt: "Kurzfassung.", hints: ["Keyword in die erste Zeile."] }; },
+    }));
+    const siteId = (await app.inject({ method: "POST", url: "/api/sites", headers: { cookie }, payload: { name: "S", disclaimer: "Kein Rechtsrat.", closingHtml: "<p>Sprechen Sie uns an.</p>" } })).json().id as string;
+    const md = `# Ohne Datenschutzbeauftragten heißt nicht ohne Datenschutz\n\n**Nur die Benennungspflicht entfällt**, nicht der Datenschutz. ${"Die Geschäftsführung muss die Zuständigkeiten festlegen. ".repeat(6)}\n\n## Das ist und bleibt Chefsache\n\n- Auskunftsanfragen beantworten\n- Verzeichnis führen\n\n### Praxistest\n\n1. Wer antwortet?\n2. Wer dokumentiert?\n\nSchluss mit [Link](https://example.org/x).`;
+    const boundary = "----own";
+    const body = Buffer.concat([
+      Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="focusKeyword"\r\n\r\nDatenschutz ohne Datenschutzbeauftragten\r\n`),
+      Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="Entwurf.md"\r\nContent-Type: text/markdown\r\n\r\n${md}\r\n--${boundary}--\r\n`),
+    ]);
+    const res = await app.inject({ method: "POST", url: `/api/sites/${siteId}/own-posts`, payload: body, headers: { "content-type": `multipart/form-data; boundary=${boundary}`, cookie } });
+    expect(res.statusCode).toBe(201);
+    await worker.tick();
+    const post = (await app.inject({ method: "GET", url: `/api/posts/${res.json().id}`, headers: { cookie } })).json();
+    expect(post).toMatchObject({ status: "DRAFT_READY", source: "own", title: "Datenschutz ohne Datenschutzbeauftragten: Was gilt", focusKeyword: "Datenschutz ohne Datenschutzbeauftragten", slug: "datenschutz-ohne-datenschutzbeauftragten" });
+    expect(calls).toEqual({ draft: 0, research: 0, factCheck: 0, seo: 1 });
+    expect(seoInput).toContain("Nur die Benennungspflicht entfällt");
+    expect(seoInput).not.toContain("**");
+    // Text unveraendert (Aufbau und Wortlaut), Ueberschriften h2/h3, Titel nicht doppelt, System-Zusaetze angehaengt
+    expect(post.contentHtml).toContain("<strong>Nur die Benennungspflicht entfällt</strong>");
+    expect(post.contentHtml).toContain("<h2>Das ist und bleibt Chefsache</h2>");
+    expect(post.contentHtml).toContain("<h3>Praxistest</h3>");
+    expect(post.contentHtml).toContain("<li>Auskunftsanfragen beantworten</li>");
+    expect(post.contentHtml).toContain("<ol>");
+    expect(post.contentHtml).not.toContain("<h1");
+    expect(post.contentHtml).not.toContain("Ohne Datenschutzbeauftragten heißt nicht ohne Datenschutz</h");
+    expect(post.contentHtml).toContain("Sprechen Sie uns an.");
+    expect(post.contentHtml).toContain("Kein Rechtsrat.");
+    expect(post.researchNotes).toContain("Keyword in die erste Zeile.");
+    expect(post.factCheck.status).toBe("skipped");
+
+    // Zu kurzer oder fehlender Text
+    const short = await app.inject({ method: "POST", url: `/api/sites/${siteId}/own-posts`, payload: Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="text"\r\n\r\nzu kurz\r\n--${boundary}--\r\n`), headers: { "content-type": `multipart/form-data; boundary=${boundary}`, cookie } });
+    expect(short.statusCode).toBe(400);
+    const none = await app.inject({ method: "POST", url: `/api/sites/${siteId}/own-posts`, payload: Buffer.from(`--${boundary}--\r\n`), headers: { "content-type": `multipart/form-data; boundary=${boundary}`, cookie } });
+    expect(none.statusCode).toBe(400);
+  });
+
   it("uebergibt PDF als Base64 und Mails als Text an die KI", async () => {
     const seen: { kind: string; hasBase64: boolean; text?: string }[] = [];
     await setup(

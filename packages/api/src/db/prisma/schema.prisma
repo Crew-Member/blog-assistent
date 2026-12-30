@@ -286,6 +286,8 @@ model Post {
   wpPushedAt        DateTime?
   // Gesetzt, wenn der Beitrag den veroeffentlichten Originalbeitrag ersetzt hat (wpPostId zeigt dann auf das Original).
   wpReplacedAt      DateTime?
+  // "ai" = von der KI geschrieben, "own" = fertiger Text des Nutzers (KI ergaenzt nur die Angaben fuer Suchmaschinen)
+  source            String     @default("ai")
   // Stand des Entwurfs, wie ihn die KI geliefert hat (Titel, Meta-Description, Auszug, Text): Grundlage fuer "Lernen aus Korrekturen"
   originalFields    Json?
   // Anweisungen, die der Nutzer der KI-Nachschaerfung gegeben hat

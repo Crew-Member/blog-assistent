@@ -98,9 +98,66 @@ function Upload({ sites, onDone }: { sites: Site[]; onDone: () => void }) {
         Hinweis zur Aufgabe oder Link zum Original (optional)
         <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="z. B. Schwerpunkt auf Folgen für Arbeitgeber legen – oder ein Link zum Original-Urteil (https://…)" />
       </label>
-      <span className="muted">Links im Hinweis (z. B. zum Urteil auf der Seite des Gerichts) ruft das Tool selbst ab und wertet den Text aus; auch ohne Datei möglich. Ist ein Link nicht abrufbar, steht das nach der Analyse hier – dann das Original als PDF hochladen.</span>
+      <span className="muted" style={{ display: "block" }}>Links im Hinweis (z. B. zum Urteil auf der Seite des Gerichts) ruft das Tool selbst ab und wertet den Text aus; auch ohne Datei möglich. Ist ein Link nicht abrufbar, steht das nach der Analyse hier – dann das Original als PDF hochladen.</span>
       {error && <p className="error">{error}</p>}
       <button className="lg" disabled={busy || (files.length === 0 && !/https?:\/\//i.test(note)) || !siteId} onClick={submit}>{busy ? "Lade hoch …" : "Hochladen & Themen vorschlagen lassen"}</button>
+    </div>
+  );
+}
+
+/** Fertigen Text übernehmen: der Text bleibt wie geschrieben, die KI ergänzt nur Titel, Beschreibung, Fokus-Keyword, Slug und Auszug. */
+function OwnText({ sites }: { sites: Site[] }) {
+  const [siteId, setSiteId] = useState(sites[0]?.id ?? "");
+  const [text, setText] = useState("");
+  const [file, setFile] = useState<File>();
+  const [title, setTitle] = useState("");
+  const [keyword, setKeyword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+
+  async function submit() {
+    setBusy(true);
+    setError(undefined);
+    try {
+      const form = new FormData();
+      form.append("text", text);
+      form.append("title", title);
+      form.append("focusKeyword", keyword);
+      if (file) form.append("file", file, file.name);
+      const created = await api.post<{ id: string }>(`/api/sites/${siteId}/own-posts`, form);
+      window.location.hash = `#/posts/${created.id}`;
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="card stack">
+      <span className="muted">
+        Du hast den Beitrag schon selbst geschrieben? Dann bleibt dein Text <strong>unverändert</strong> (Aufbau, Wortlaut, Überschriften). Die KI ergänzt nur Titel, Meta-Description, Fokus-Keyword, Slug und Auszug und gibt Hinweise zur Auffindbarkeit. Es findet kein Faktencheck statt. Schlussabsatz, Stand-Zeile und Disclaimer der Website werden wie bei jedem Beitrag angehängt. Kosten: eine kleine KI-Anfrage.
+      </span>
+      <label>
+        Für welche Website?
+        <select value={siteId} onChange={(e) => setSiteId(e.target.value)}>
+          {sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+        </select>
+      </label>
+      <label>
+        Datei (Markdown, Word, HTML oder Text) <span className="muted">– oder unten einfügen</span>
+        <input type="file" accept=".md,.markdown,.txt,.html,.htm,.docx" onChange={(e) => setFile(e.target.files?.[0])} />
+      </label>
+      <label>
+        Text einfügen
+        <textarea rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder="Markdown, HTML oder normaler Text. Die erste Überschrift (# Titel) wird zum Titel." disabled={Boolean(file)} />
+      </label>
+      <div className="row">
+        <label>Titel <span className="muted">(optional; sonst aus dem Text)</span><input value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+        <label>Fokus-Keyword <span className="muted">(optional; sonst wählt die KI einen Begriff aus dem Text)</span><input value={keyword} onChange={(e) => setKeyword(e.target.value)} /></label>
+      </div>
+      {error && <p className="error">{error}</p>}
+      <button className="lg" disabled={busy || !siteId || (!file && text.trim().length < 20)} onClick={() => void submit()}>{busy ? "Übernehme …" : "Beitrag aus meinem Text erstellen"}</button>
     </div>
   );
 }
@@ -139,6 +196,12 @@ export function HomePage() {
       {sites.data && (
         <Section id="upload" title="Unterlagen hochladen">
           <Upload sites={sites.data} onDone={() => { void submissions.reload(); }} />
+        </Section>
+      )}
+
+      {sites.data && (
+        <Section id="own" title="Eigenen Text übernehmen">
+          <OwnText sites={sites.data} />
         </Section>
       )}
 

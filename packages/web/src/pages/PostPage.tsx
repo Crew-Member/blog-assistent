@@ -685,6 +685,11 @@ export function PostPage({ id }: { id: string }) {
 
       {!data.wpPostId && !data.revisionOf && (data.status === "DRAFT_READY" || data.status === "FAILED") && <SiteSwitch post={data} dirty={dirty} onDone={() => void reload()} />}
 
+      {data.source === "own" && (
+        <div className="notice">
+          <Icon name="pen" size={16} /> <strong>Eigener Text:</strong> Der Text stammt von dir und wurde unverändert übernommen. Die KI hat nur Titel, Meta-Description, Fokus-Keyword, Slug und Auszug ergänzt; ein Faktencheck fand nicht statt. Hinweise zur Auffindbarkeit stehen im Reiter „Prüfung“ unter den Recherchenotizen.
+        </div>
+      )}
       {data.revisionOf && (
         <div className="notice">
           <Icon name="pen" size={16} /> Überarbeitung von{" "}
@@ -694,7 +699,7 @@ export function PostPage({ id }: { id: string }) {
       {data.status !== "DRAFT_READY" && (
         <div className="card stack">
           <Stepper steps={steps} current={stepIndex} failed={data.status === "FAILED"} />
-          {isBusy(data.status) && <span className="muted">Die KI recherchiert und schreibt – das kann einige Minuten dauern. Die Seite aktualisiert sich selbst.</span>}
+          {isBusy(data.status) && <span className="muted">{data.source === "own" ? "Die KI ergänzt die Angaben für Suchmaschinen – das dauert nur kurz. Die Seite aktualisiert sich selbst." : "Die KI recherchiert und schreibt – das kann einige Minuten dauern. Die Seite aktualisiert sich selbst."}</span>}
         </div>
       )}
       {data.status === "FAILED" && (

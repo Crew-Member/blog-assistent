@@ -1,4 +1,4 @@
-import type { ClusterResult, LearnResult, CompetitionInsights, CompetitorPage, FreshnessResult, ScoutResult, BacklinkResult, TitleSuggestions, RefineResult, DraftInput, AiDocument, CategoryOption, CategorySuggestion, ImagePlan, AiService, DraftResult, FactCheckResult, ResearchResult, SiteProfile, StyleDerivation, StyleSampleInput, TopicProposal } from "./types.js";
+import type { ClusterResult, LearnResult, SeoTextResult, CompetitionInsights, CompetitorPage, FreshnessResult, ScoutResult, BacklinkResult, TitleSuggestions, RefineResult, DraftInput, AiDocument, CategoryOption, CategorySuggestion, ImagePlan, AiService, DraftResult, FactCheckResult, ResearchResult, SiteProfile, StyleDerivation, StyleSampleInput, TopicProposal } from "./types.js";
 
 /** Platzhalter-Implementierung ohne API-Aufrufe - fuer Tests und zum Ausprobieren der Oberflaeche. */
 export class FakeAiService implements AiService {
@@ -78,6 +78,11 @@ export class FakeAiService implements AiService {
   async learnFromCorrections(input: { corrections: { changes: unknown[]; instructions: string[] }[] }): Promise<LearnResult> {
     const any = input.corrections.some((c) => c.changes.length > 0 || c.instructions.length > 0);
     return { rules: any ? [{ rule: "Platzhalter-Regel aus Korrekturen.", example: "vorher -> nachher", support: input.corrections.length }] : [] };
+  }
+
+  async seoForText(input: { title: string; text: string; focusKeywordHint?: string }): Promise<SeoTextResult> {
+    const keyword = input.focusKeywordHint || input.title.split(/\s+/).slice(0, 3).join(" ");
+    return { title: input.title.slice(0, 65), slug: "eigener-text", metaDescription: `Platzhalter-Beschreibung zu ${keyword}.`, focusKeyword: keyword, secondaryKeywords: ["platzhalter"], excerpt: "Platzhalter-Auszug.", hints: ["Platzhalter-Hinweis (AI_PROVIDER=fake)."] };
   }
 
   async scoutTopics(input: { portfolio: string; focus?: string }): Promise<ScoutResult> {

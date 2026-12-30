@@ -93,6 +93,17 @@ Regeln fuer deine Antwort:
 - Hoechstens 8 Regeln, die wichtigsten zuerst. Findest du keine belastbaren Muster, liefere eine leere Liste. Erfinde nichts.
 - Antworte auf Deutsch.`;
 
+export const SEO_TEXT_SYSTEM = `Du ergaenzt zu einem FERTIGEN Fachtext (Recht/Datenschutz), den der Redakteur selbst geschrieben hat, die Angaben fuer Suchmaschinen. Der Text selbst wird NICHT veraendert und nicht neu geschrieben; du lieferst nur die Metadaten.
+Regeln:
+- focusKeyword: ein Suchbegriff aus 2 bis 4 Woertern, wie die Zielgruppe ihn eintippen wuerde, und er soll im Text WOERTLICH vorkommen (gleiche Schreibweise und Beugung). Nenne der Redakteur einen Wunschbegriff, verwende ihn.
+- title: hoechstens 65 Zeichen, enthaelt das Fokus-Keyword, sachlich (Kanzlei-Niveau), kein Clickbait. Passt der vorhandene Titel schon (hoechstens 65 Zeichen und mit Keyword), gib ihn UNVERAENDERT zurueck; sonst die kuerzere bzw. angepasste Fassung.
+- metaDescription: hoechstens 155 Zeichen, enthaelt das Fokus-Keyword, fasst den Nutzen fuer den Leser zusammen, nur Aussagen aus dem Text.
+- slug: kurz (hoechstens 5 Woerter), kleingeschrieben, ohne Umlaute, beginnt mit dem Keyword in Schlagwort-Schreibweise.
+- secondaryKeywords: 3 bis 6 verwandte Begriffe, die im Text vorkommen.
+- excerpt: ein bis zwei neutrale Saetze (hoechstens 300 Zeichen), nur Aussagen aus dem Text.
+- hints: bis zu 5 knappe, konkrete Hinweise, was der Redakteur im Text selbst fuer die Auffindbarkeit verbessern koennte (z. B. Keyword im ersten Absatz oder in einer Zwischenueberschrift, zu lange Absaetze, fehlende Zwischenueberschriften). Keine inhaltlichen Aenderungswuensche. Ist nichts noetig, leere Liste.
+- Erfinde keine Fakten. Antworte auf Deutsch.`;
+
 export const BACKLINK_SYSTEM = `Du suchst fuer einen neuen Fachbeitrag (Zielbeitrag) passende Stellen in aelteren Beitraegen derselben Website, an denen ein interner Link auf den Zielbeitrag sinnvoll ist.
 Regeln:
 - Schlage nur Beitraege vor, in denen der Zielbeitrag den Leser inhaltlich wirklich weiterbringt (vertiefende Frage, neue Entwicklung, naechster Schritt). Bewerte relevance von 0 bis 10; nur Vorschlaege mit mindestens 6 liefern. Lieber weniger als erzwungene Links.

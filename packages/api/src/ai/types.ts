@@ -159,6 +159,17 @@ export const learnResultSchema = z.object({
 });
 export type LearnResult = z.infer<typeof learnResultSchema>;
 
+export const seoTextResultSchema = z.object({
+  title: z.string().min(1),
+  slug: z.string(),
+  metaDescription: z.string(),
+  focusKeyword: z.string(),
+  secondaryKeywords: z.array(z.string()).max(8),
+  excerpt: z.string(),
+  hints: z.array(z.string()).max(6),
+});
+export type SeoTextResult = z.infer<typeof seoTextResultSchema>;
+
 export interface CorrectionInput {
   title: string;
   titleChange?: { before: string; after: string };
@@ -270,6 +281,8 @@ export interface AiService {
   clusterTopics(input: { site: SiteProfile; portfolio: string; posts: { n: number; title: string; excerpt: string }[]; demand?: string }): Promise<ClusterResult>;
   /** Leitet aus den Korrekturen des Nutzers an KI-Entwuerfen wiederkehrende Stilregeln ab (Vorschlaege fuer den Stilleitfaden). */
   learnFromCorrections(input: { site: SiteProfile; corrections: CorrectionInput[] }): Promise<LearnResult>;
+  /** Ergaenzt zu einem fertigen Text des Nutzers nur die Angaben fuer Suchmaschinen (Titel, Beschreibung, Fokus-Keyword, Slug, Auszug); der Text bleibt unveraendert. */
+  seoForText(input: { site: SiteProfile; title: string; text: string; focusKeywordHint?: string }): Promise<SeoTextResult>;
   scoutTopics(input: { site: SiteProfile; portfolio: string; existingTitles: string[]; rejectedTitles: string[]; today: string; demand?: string; focus?: string }): Promise<ScoutResult>;
   checkFreshness(input: { site: SiteProfile; post: { title: string; url: string; publishedAt: string; text: string } }): Promise<FreshnessResult>;
   /** Alternative Titel (hoechstens 65 Zeichen) fuer einen fertigen Beitrag. */

@@ -217,6 +217,20 @@ steps([
     "Der <b>Text bleibt unverändert</b> und ist noch im Stil der bisherigen Website geschrieben. Passe ihn mit der <b>KI-Nachschärfung</b> (Reiter Text) an, z. B. „Passe Ansprache, Ton und Stil an die neue Website an“. Bildvorschlag und Bildstil bei Bedarf im Reiter <b>Bild</b> neu erstellen.",
 ])
 box("Grenzen", "Der Wechsel geht nur, solange <b>kein Beitrag aus dem Upload an WordPress gesendet</b>, überarbeitet oder gerade in Arbeit ist. Überarbeitungen bestehender Beiträge gehören immer zur Website des Originals. Wurde der Schlussabsatz im Text von Hand geändert, bleibt er stehen und das Tool weist darauf hin. Ungespeicherte Änderungen im Reiter Text vorher speichern.", "warn")
+h2("4.6 Eigenen, fertigen Text übernehmen")
+para("Hast du den Beitrag schon selbst geschrieben, brauchst du keine Unterlagen und keinen KI-Entwurf. Auf der Startseite gibt es den Bereich <b>„Eigenen Text übernehmen“</b>:")
+steps([
+    "Website wählen und entweder eine Datei (Markdown <font name='LM'>.md</font>, Word <font name='LM'>.docx</font>, <font name='LM'>.html</font> oder <font name='LM'>.txt</font>) wählen oder den Text in das Feld einfügen.",
+    "Optional einen Titel und ein Fokus-Keyword angeben. Ohne Titel gilt die erste Überschrift („# Titel“ bzw. eine kurze erste Zeile), ohne Keyword wählt die KI einen Begriff, der im Text vorkommt.",
+    "<b>„Beitrag aus meinem Text erstellen“</b>. Nach wenigen Sekunden öffnet sich die Beitragsseite.",
+])
+bullets([
+    "<b>Der Text bleibt unverändert:</b> Wortlaut, Aufbau und Überschriften bleiben, wie du sie geschrieben hast (Markdown wird in HTML umgesetzt; „#“ ist der Titel, „##“ eine Zwischenüberschrift, „###“ eine Unterüberschrift). Neu geschrieben wird nichts.",
+    "<b>Die KI ergänzt nur die Angaben für Suchmaschinen:</b> Titel (nur wenn deiner zu lang ist oder das Keyword fehlt), Meta-Description, Fokus-Keyword, Slug, Auszug und Schlagwörter. Hinweise, was du am Text selbst für die Auffindbarkeit verbessern könntest, stehen im Reiter „Prüfung“ unter den Recherchenotizen.",
+    "<b>Wie bei jedem Beitrag</b> hängt das System Schlussabsatz, Stand-Zeile und Disclaimer der Website an (diese Zeilen also nicht selbst in den Text schreiben) und verlinkt Normen der DSGVO und des BDSG auf dsgvo-online.net. Danach geht es normal weiter: Bild, Kategorien, an WordPress senden.",
+    "<b>Kein Faktencheck:</b> Der Text stammt von dir; Fakten und Fundstellen prüfst du selbst. Die SEO-Prüfung im Reiter „SEO“ zeigt, wo der Text noch von den Empfehlungen abweicht (z. B. Keyword im ersten Absatz); anpassen kannst du das im Reiter „Text“.",
+    "<b>Kosten:</b> eine kleine KI-Anfrage mit dem leichten Modell (wenige Cent).",
+])
 page_break()
 
 # ---------------------------------------------------------------- 5

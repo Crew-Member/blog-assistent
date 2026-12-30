@@ -2,7 +2,7 @@ import { z } from "zod";
 import Anthropic from "@anthropic-ai/sdk";
 import { recordUsage } from "../lib/usage.js";
 import { castPeople } from "../lib/casting.js";
-import { COMPETITOR_SEARCH_SYSTEM, COMPETITION_SYSTEM, competitionBlock, RADAR_JUDGE_SYSTEM, RADAR_SEARCH_SYSTEM, CLUSTER_SYSTEM, LEARN_SYSTEM, SCOUT_FOCUS_NOTE, SCOUT_JUDGE_SYSTEM, SCOUT_SEARCH_SYSTEM, BACKLINK_SYSTEM, TITLES_SYSTEM, REFINE_SYSTEM, internalLinksBlock, REVISE_SYSTEM, relatedPostsBlock, revisionBlock, structureBlock, ANALYZE_SYSTEM, CATEGORY_SYSTEM, DRAFT_SYSTEM, IMAGE_PLAN_SYSTEM, FACTCHECK_SYSTEM, RESEARCH_SYSTEM, STYLE_SYSTEM, siteBlock, styleSamplesBlock, topicBlock } from "./prompts.js";
+import { COMPETITOR_SEARCH_SYSTEM, COMPETITION_SYSTEM, competitionBlock, RADAR_JUDGE_SYSTEM, RADAR_SEARCH_SYSTEM, CLUSTER_SYSTEM, LEARN_SYSTEM, SEO_TEXT_SYSTEM, SCOUT_FOCUS_NOTE, SCOUT_JUDGE_SYSTEM, SCOUT_SEARCH_SYSTEM, BACKLINK_SYSTEM, TITLES_SYSTEM, REFINE_SYSTEM, internalLinksBlock, REVISE_SYSTEM, relatedPostsBlock, revisionBlock, structureBlock, ANALYZE_SYSTEM, CATEGORY_SYSTEM, DRAFT_SYSTEM, IMAGE_PLAN_SYSTEM, FACTCHECK_SYSTEM, RESEARCH_SYSTEM, STYLE_SYSTEM, siteBlock, styleSamplesBlock, topicBlock } from "./prompts.js";
 import {
   analyzeResultSchema,
   categorySuggestionSchema,
@@ -32,6 +32,8 @@ import {
   type FactCheckScope,
   type LearnResult,
   learnResultSchema,
+  type SeoTextResult,
+  seoTextResultSchema,
   type BacklinkResult,
   type CompetitionInsights,
   type CompetitorPage,
@@ -67,7 +69,7 @@ export interface ClaudeOptions {
 }
 
 /** Schritte, die ohne Qualitaetsverlust mit einem kleineren Modell und weniger Denktiefe laufen koennen. */
-const LIGHT_STEPS = new Set(["competition_search", "competition", "titles", "categories", "style", "radar_search", "radar", "scout_search", "scout", "backlinks", "clusters", "learn"]);
+const LIGHT_STEPS = new Set(["competition_search", "competition", "titles", "categories", "style", "radar_search", "radar", "scout_search", "scout", "backlinks", "clusters", "learn", "seo_text"]);
 
 const MAX_CONTINUATIONS = 5;
 
@@ -210,6 +212,21 @@ const LEARN_SCHEMA = {
     },
   },
   required: ["rules"],
+  additionalProperties: false,
+} as const;
+
+const SEO_TEXT_SCHEMA = {
+  type: "object",
+  properties: {
+    title: { type: "string" },
+    slug: { type: "string" },
+    metaDescription: { type: "string" },
+    focusKeyword: { type: "string" },
+    secondaryKeywords: { type: "array", items: { type: "string" } },
+    excerpt: { type: "string" },
+    hints: { type: "array", items: { type: "string" } },
+  },
+  required: ["title", "slug", "metaDescription", "focusKeyword", "secondaryKeywords", "excerpt", "hints"],
   additionalProperties: false,
 } as const;
 
@@ -357,7 +374,7 @@ function stepOf(system: string): string {
   const table: [string, string][] = [
     [ANALYZE_SYSTEM, "analyze"], [RESEARCH_SYSTEM, "research"], [COMPETITOR_SEARCH_SYSTEM, "competition_search"], [COMPETITION_SYSTEM, "competition"],
     [DRAFT_SYSTEM, "draft"], [REVISE_SYSTEM, "draft"], [FACTCHECK_SYSTEM, "factcheck"], [REFINE_SYSTEM, "refine"], [TITLES_SYSTEM, "titles"],
-    [IMAGE_PLAN_SYSTEM, "image_plan"], [CATEGORY_SYSTEM, "categories"], [STYLE_SYSTEM, "style"], [RADAR_SEARCH_SYSTEM, "radar_search"], [RADAR_JUDGE_SYSTEM, "radar"], [SCOUT_SEARCH_SYSTEM, "scout_search"], [SCOUT_JUDGE_SYSTEM, "scout"], [BACKLINK_SYSTEM, "backlinks"], [CLUSTER_SYSTEM, "clusters"], [LEARN_SYSTEM, "learn"],
+    [IMAGE_PLAN_SYSTEM, "image_plan"], [CATEGORY_SYSTEM, "categories"], [STYLE_SYSTEM, "style"], [RADAR_SEARCH_SYSTEM, "radar_search"], [RADAR_JUDGE_SYSTEM, "radar"], [SCOUT_SEARCH_SYSTEM, "scout_search"], [SCOUT_JUDGE_SYSTEM, "scout"], [BACKLINK_SYSTEM, "backlinks"], [CLUSTER_SYSTEM, "clusters"], [LEARN_SYSTEM, "learn"], [SEO_TEXT_SYSTEM, "seo_text"],
   ];
   return table.find(([prompt]) => system.startsWith(prompt))?.[1] ?? "other";
 }
@@ -588,6 +605,16 @@ export class ClaudeAiService implements AiService {
       { type: "text", text: [siteBlock(input.site), `Bisheriger Stilleitfaden:\n${input.site.styleGuide || "(leer)"}`, `Korrekturen des Redakteurs:\n\n${blocks.join("\n\n")}`, "Leite jetzt die Stilregeln ab."].join("\n\n") },
     ];
     return this.structured(LEARN_SYSTEM, content, LEARN_SCHEMA, (v) => learnResultSchema.parse(v));
+  }
+
+  async seoForText(input: { site: SiteProfile; title: string; text: string; focusKeywordHint?: string }): Promise<SeoTextResult> {
+    const content: Anthropic.ContentBlockParam[] = [
+      {
+        type: "text",
+        text: [siteBlock(input.site), `Titel des Redakteurs: ${input.title}`, input.focusKeywordHint ? `Wunsch-Keyword des Redakteurs: ${input.focusKeywordHint}` : "", `Text:\n${input.text.slice(0, 40000)}`, "Liefere jetzt die Angaben fuer Suchmaschinen."].filter(Boolean).join("\n\n"),
+      },
+    ];
+    return this.structured(SEO_TEXT_SYSTEM, content, SEO_TEXT_SCHEMA, (v) => seoTextResultSchema.parse(v));
   }
 
   async checkFreshness(input: { site: SiteProfile; post: { title: string; url: string; publishedAt: string; text: string } }): Promise<FreshnessResult> {

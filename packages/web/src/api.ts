@@ -153,6 +153,8 @@ export interface Competition {
 }
 
 export interface PostDetail {
+  /** "own" = fertiger Text des Nutzers (KI ergänzte nur die SEO-Angaben), sonst "ai" */
+  source: "ai" | "own";
   competition: Competition | null;
   /** Gesetzt, wenn der Beitrag eine Überarbeitung eines bestehenden WordPress-Beitrags ist. */
   /** True, wenn die letzte KI-Nachschärfung rückgängig gemacht werden kann. */

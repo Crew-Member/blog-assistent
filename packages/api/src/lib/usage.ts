@@ -54,6 +54,7 @@ export const STEP_LABELS: Record<string, string> = {
   backlinks: "Rückwärts-Verlinkung",
   clusters: "Themencluster",
   learn: "Lernen aus Korrekturen",
+  seo_text: "SEO-Angaben zu eigenem Text",
 };
 
 export function costOf(entry: UsageEntry, prices: Prices): number {

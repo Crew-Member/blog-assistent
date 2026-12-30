@@ -311,6 +311,41 @@ async function runCompetition(deps: PipelineDeps, site: SiteProfile, topic: Topi
 }
 
 /** Schritt 2-4: Recherche, Entwurf und Faktencheck fuer ein ausgewaehltes Thema. */
+/** Eigener Text des Nutzers: Der Text bleibt wie geschrieben; die KI ergaenzt nur Titel, Beschreibung, Fokus-Keyword, Slug und Auszug. System-Zusaetze (Schlussabsatz, Stand, Disclaimer) wie bei jedem Beitrag. */
+async function finalizeOwnPost(deps: PipelineDeps, post: Prisma.PostGetPayload<{ include: { site: true; topic: true } }>): Promise<void> {
+  const { prisma, ai } = deps;
+  const doc = await prisma.document.findFirst({ where: { submissionId: post.topic.submissionId }, orderBy: { createdAt: "asc" } });
+  if (!doc || !doc.extractedText) throw new Error("Der eigene Text liegt nicht mehr vor.");
+  const html = sanitizePostHtml(doc.extractedText);
+  await prisma.post.update({ where: { id: post.id }, data: { status: "DRAFTING", error: null } });
+  const keywords = asStringArray(post.topic.keywords);
+  const seo = await ai.seoForText({ site: profileOf(post.site), title: post.topic.title, text: stripHtml(html), ...(keywords[0] ? { focusKeywordHint: keywords[0] } : {}) });
+  const keyword = seo.focusKeyword.trim();
+  const note = "Eigener Text: Der Text wurde unverändert übernommen. Die KI hat nur Titel, Beschreibung, Fokus-Keyword, Slug und Auszug ergänzt; es fand kein Faktencheck statt.";
+  await prisma.post.update({
+    where: { id: post.id },
+    data: {
+      status: "DRAFT_READY",
+      error: null,
+      title: clip(seo.title, 120),
+      slug: slugWithKeyword(seo.slug || seo.title, keyword, 50),
+      metaDescription: clip(seo.metaDescription, 160),
+      focusKeyword: keyword,
+      secondaryKeywords: seo.secondaryKeywords,
+      excerpt: seo.excerpt.trim(),
+      contentHtml: assemblePostHtml(html, post.site.disclaimer, siteClosing(post.site), new Date()),
+      sources: [],
+      unverifiedClaims: [],
+      researchNotes: `${note}${seo.hints.length ? `\n\nHinweise zur Auffindbarkeit (am Text selbst nichts geändert):\n${seo.hints.map((h) => `- ${h}`).join("\n")}` : ""}`,
+      factCheck: { status: "skipped", summary: "Eigener Text des Autors: nicht von der KI geschrieben und nicht inhaltlich geprüft. Prüfe Fakten und Fundstellen selbst.", issues: [], references: [], ranAt: new Date().toISOString() } as unknown as Prisma.InputJsonValue,
+      competition: Prisma.DbNull,
+      originalFields: Prisma.DbNull,
+      refineLog: [],
+      learnedAt: null,
+    },
+  });
+}
+
 export function generatePost(deps: PipelineDeps, postId: string): Promise<void> {
   return withUsageContext({ postId }, () => generatePostRun(deps, postId));
 }
@@ -322,6 +357,7 @@ async function generatePostRun(deps: PipelineDeps, postId: string): Promise<void
       where: { id: postId },
       include: { site: { include: { styleSamples: { orderBy: { createdAt: "desc" }, take: 3 } } }, topic: true },
     });
+    if (post.source === "own") return finalizeOwnPost(deps, post);
     const site = profileOf(post.site);
     const topic: TopicProposal = {
       title: post.topic.title,

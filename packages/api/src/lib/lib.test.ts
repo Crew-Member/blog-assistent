@@ -807,3 +807,24 @@ describe("Faktencheck nur für geänderte Stellen", () => {
     expect(mergeChecked(plan, "<p>ohne Marker</p>")).toBeUndefined();
   });
 });
+
+describe("ownTextToHtml", () => {
+  it("erkennt Formate, nimmt die erste H1 als Titel und bildet Überschriften auf h2/h3 ab", async () => {
+    const { ownFormat, ownTextToHtml } = await import("./owntext.js");
+    expect(ownFormat("a.md", "x")).toBe("markdown");
+    expect(ownFormat(undefined, "<p>Hallo</p>")).toBe("html");
+    expect(ownFormat(undefined, "Nur Text ohne Auszeichnung.")).toBe("text");
+    expect(ownFormat("x.docx", "")).toBe("docx");
+    const md = await ownTextToHtml({ format: "markdown", text: "# Titel\n\nAbsatz **fett**.\n\n# Zweite\n\n#### Tief\n\n---\n\nEnde." });
+    expect(md.title).toBe("Titel");
+    expect(md.html).toContain("<strong>fett</strong>");
+    expect(md.html).toContain("<h2>Zweite</h2>");
+    expect(md.html).toContain("<h3>Tief</h3>");
+    expect(md.html).not.toContain("<hr");
+    const txt = await ownTextToHtml({ format: "text", text: "Eine kurze Überschrift\n\nDer erste Absatz hat einen Satz.\nUmbruch bleibt.\n\nZweiter <Absatz> & mehr." });
+    expect(txt.title).toBe("Eine kurze Überschrift");
+    expect(txt.html.replace(/\n/g, "")).toBe("<p>Der erste Absatz hat einen Satz. Umbruch bleibt.</p><p>Zweiter &lt;Absatz&gt; &amp; mehr.</p>");
+    const html = await ownTextToHtml({ format: "html", text: "<h1>T</h1><p onclick='x()'>Text</p><script>x()</script>" });
+    expect(html).toEqual({ title: "T", html: "<p>Text</p>" });
+  });
+});
